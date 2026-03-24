@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-03-24
+
+### 0.4.1 Changed
+
+- [@JShull](https://github.com/jshull).
+  - FPActivationTimelineScrubDriver.cs
+  - FP_EnvironmentBinder.cs
+  - FPIKManager.cs
+  - FPActivationReceiver.cs
+    - Updated legacy object lookup calls to newer Unity search APIs
+    - Switched activation receiver target tracking away from instance IDs to entity IDs
+    - Removed obsolete and unused references tied to older Unity engine behavior
+
 ## [0.4.0] - 2026-01-23
 
 ### 0.4.0 Added
