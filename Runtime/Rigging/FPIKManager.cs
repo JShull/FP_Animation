@@ -117,12 +117,12 @@
         protected Vector3 leftHandPos;
         protected Vector3 rightHandPos;
         [SerializeField] private float RootTurnSpeedDeg = 180f;
-        [SerializeField] private float RootTurnOnAngle = 75f;   // turn ON when beyond this
-        [SerializeField] private float RootTurnOffAngle = 55f;  // turn OFF when below this
+        //[SerializeField] private float RootTurnOnAngle = 75f;   // turn ON when beyond this
+        //[SerializeField] private float RootTurnOffAngle = 55f;  // turn OFF when below this
         [SerializeField] private float _bodyAssistSmoothed;
         [SerializeField] private float HeadEngageAngle = 70f;
         [SerializeField] private float HeadDisengageAngle = 85f;
-        [SerializeField] private float HeadMaxYaw = 85f;
+        //[SerializeField] private float HeadMaxYaw = 85f;
         [SerializeField] private float RootTurnStartYaw = 65f;
         private bool _headActive;
         #region Unity Functions

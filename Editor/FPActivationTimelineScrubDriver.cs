@@ -56,8 +56,9 @@ namespace FuzzPhyte.Utility.Animation.Editor
         private static void RebuildAllReceiversForDirector(PlayableDirector director, double time)
         {
             // Find receivers in loaded scenes (including inactive)
-            var receivers = Object.FindObjectsByType<FuzzPhyte.Utility.Animation.Timeline.FPActivationReceiver>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID);
-            foreach (var r in receivers)
+            var recievers = Object.FindObjectsByType<Timeline.FPActivationReceiver>(FindObjectsInactive.Include);
+            //var recievers = Object.FindObjectsByType<FuzzPhyte.Utility.Animation.Timeline.FPActivationReceiver>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID);
+            foreach (var r in recievers)
             {
                 if (r == null) continue;
 

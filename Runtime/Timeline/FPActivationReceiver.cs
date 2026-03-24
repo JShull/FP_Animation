@@ -1,8 +1,6 @@
 namespace FuzzPhyte.Utility.Animation.Timeline
 {
     using UnityEngine;
-    using System.Linq;
-    using UnityEngine.Timeline;
     using System.Collections.Generic;
     using UnityEngine.Playables;
     public class FPActivationReceiver : MonoBehaviour,INotificationReceiver
@@ -24,8 +22,8 @@ namespace FuzzPhyte.Utility.Animation.Timeline
             if (Director.playableAsset is not UnityEngine.Timeline.TimelineAsset timeline) return;
 
             // Map: target -> last command marker time <= timeSeconds
-            var lastMarkerForTarget = new Dictionary<int, FPActivationMarker>();
-            var targetLookup = new Dictionary<int, GameObject>();
+            var lastMarkerForTarget = new Dictionary<EntityId, FPActivationMarker>();
+            var targetLookup = new Dictionary<EntityId, GameObject>();
 
             foreach (var track in timeline.GetOutputTracks())
             {
@@ -39,7 +37,8 @@ namespace FuzzPhyte.Utility.Animation.Timeline
                     var target = ResolveTarget(Director, marker);
                     if (target == null) continue;
 
-                    int id = target.GetInstanceID();
+                    //int id = target.GetInstanceID();
+                    var id = target.GetEntityId();
                     targetLookup[id] = target;
 
                     // Only markers at or before timeSeconds participate
@@ -55,7 +54,7 @@ namespace FuzzPhyte.Utility.Animation.Timeline
             // Apply deterministic state per target
             foreach (var kvp in targetLookup)
             {
-                int id = kvp.Key;
+                EntityId id = kvp.Key;
                 var target = kvp.Value;
 
                 if (lastMarkerForTarget.TryGetValue(id, out var marker))
@@ -160,7 +159,6 @@ namespace FuzzPhyte.Utility.Animation.Timeline
         
         protected void ApplyCommand(GameObject target, FPActivationMarker marker)
         {
-            int key = target.GetInstanceID();
 
             bool current = target.activeSelf;
             

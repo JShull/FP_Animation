@@ -15,7 +15,7 @@ namespace FuzzPhyte.Utility.Animation.Environment
 
         private void Awake()
         {
-            _system = FindFirstObjectByType<FP_EnvironmentSystem>();
+            _system = FindAnyObjectByType<FP_EnvironmentSystem>();
         }
 
         private void OnEnable()
