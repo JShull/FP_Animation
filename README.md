@@ -1,41 +1,282 @@
-# FuzzPhyte Unity Tools
+# FP Animation
 
-## Animation
+FP Animation is a Unity package of animation utilities for FuzzPhyte projects.
+It collects small runtime systems for clip injection, IK, spline movement, Timeline
+markers, and environment profile blending.
 
-FP_Animation existed originally under the FP_Utility distribution, it's now been moved out externally to avoid other problems in later development.
-This package is a set of quick tools to help with things like simple IK Rigging, Spline Navigation, and Injection of various .anim files.
+The package was split out from FP Utility so animation-specific systems can evolve
+without forcing every utility consumer to pull in animation, rigging, spline, and
+Timeline dependencies.
 
-## Setup & Design
+## What It Provides
 
-### Software Architecture
+- `FPAnimationInjector`: Playables-based runtime animation clip injection.
+- `IAnimInjection` and `FPAnimationData`: shared API/data for animation injection calls.
+- `FPIKManager`: head and hand IK support using Animator IK or Unity Animation Rigging constraints.
+- `FPSplineFollower`: moves a target along a `SplineContainer`.
+- `FPSplineFollowTrack` and `FPSplineFollowClip`: Timeline track/clip support for spline movement.
+- `FPSplineCommandMarker` and `FPSplineFollowerReceiver`: Timeline marker commands for pause, resume, speed, warp, and spline swaps.
+- `FPActivationTrack`, `FPActivationMarker`, and `FPActivationReceiver`: marker-based GameObject activation/deactivation with editor scrub support.
+- `FP_EnvironmentProfile`, `FP_EnvironmentSystem`, and `FP_EnvironmentBinder`: runtime environment profile application and blending.
+- `FP_SkyboxBlender`: runtime cubemap skybox blending helper.
+- Editor tooling for IK inspectors, Timeline marker visuals, and activation marker scrubbing.
 
-### Ways to Extend
+## Requirements
+
+- Unity `6000.3.0f1` or newer, based on `package.json`.
+- `com.fuzzphyte.utility`.
+- Unity packages listed in `package.json`:
+  - `com.unity.mathematics`
+  - `com.unity.textmeshpro`
+  - `com.unity.shadergraph`
+  - `com.unity.splines`
+  - `com.unity.timeline`
+  - `com.unity.animation.rigging`
+
+See [Installation~/Dependencies.md](Installation~/Dependencies.md) for the FP Utility dependency note.
+
+## Runtime Architecture
+
+### Animation Injection
+
+`FPAnimationInjector` injects one animation clip over an Animator's existing
+controller by building a two-input PlayableGraph:
+
+- input `0`: the Animator's current RuntimeAnimatorController
+- input `1`: the injected `AnimationClipPlayable`
+
+The injected layer can fade in/out, use an `AvatarMask`, run additively, play at a
+custom speed, and either return to the original controller or hold/loop until stopped.
+
+Use it when you want to temporarily play a gesture, reaction, command animation, or
+Timeline-triggered clip without replacing the Animator Controller.
+
+```csharp
+using FuzzPhyte.Utility.Animation;
+using UnityEngine;
+
+public class WaveTrigger : MonoBehaviour
+{
+    public FPAnimationInjector Injector;
+    public AnimationClip WaveClip;
+
+    public void PlayWave()
+    {
+        Injector.PlayClip(WaveClip, fadeIn: 0.15f, fadeOut: 0.2f, targetWeight: 1f);
+    }
+
+    public void StopWave()
+    {
+        Injector.StopActiveInjection(0.1f);
+    }
+}
+```
+
+`FPAnimationData` can be used when a single struct is easier to pass around than
+the full method argument list.
+
+### IK Manager
+
+`FPIKManager` supports two IK providers:
+
+- `AnimatorIK`: uses Unity's `OnAnimatorIK` callbacks.
+- `AnimationRigging`: uses Unity Animation Rigging constraints.
+
+Feature areas:
+
+- Head look-at tracking.
+- Distributed body/head aim using spine, chest, neck, and head `MultiAimConstraint` references.
+- Left and right hand IK.
+- Two-bone hand constraints for rigging-based setups.
+- Reach, angular, distance, and lateral weighting.
+- Scene gizmos for head cones, hand targets, and body aim weights.
+
+Common setup:
+
+1. Add `FPIKManager` to the animated character.
+2. Assign `IKAnimator`.
+3. Set `IKActive`.
+4. Choose `IKProvider`.
+5. Assign `TrackingLookAtPosition` and `RelativePivotPos` for head IK.
+6. Assign hand targets/hints and constraints when using hand IK.
+7. Use the custom inspector to reveal only the relevant sections.
+
+For Animation Rigging mode, make sure your character has the relevant rig and
+constraint components already set up in the scene.
+
+### Spline Movement
+
+`FPSplineFollower` moves a target transform along a Unity `SplineContainer`.
+
+Core fields:
+
+- `TheSpline`: the spline container.
+- `TheTarget`: the transform to move.
+- `t`: normalized spline position from `0` to `1`.
+- `TimelineControl`: if true, Timeline drives `t`; otherwise `Update()` advances it.
+- `OrientToTangent`: rotates the target to face the spline tangent.
+- `OrientToTangentYawOnly`: removes pitch from tangent rotation.
+- `LoopSpline`: wraps back to zero when free-running reaches the end.
+
+Free-running setup:
+
+```csharp
+var follower = GetComponent<FPSplineFollower>();
+follower.TimelineControl = false;
+follower.NormalizedSpeedPerSecond = 0.2f;
+follower.LoopSpline = true;
+```
+
+Timeline setup:
+
+1. Add `FPSplineFollower` to the object or controller that owns the movement.
+2. Assign `TheSpline` and `TheTarget`.
+3. Add an `FP Spline Follow Track` to a Timeline.
+4. Bind the track to the `FPSplineFollower`.
+5. Add `FPSplineFollowClip` clips to drive `StartT`, `EndT`, and `ProgressCurve`.
+
+### Spline Timeline Commands
+
+`FPSplineCommandMarker` sends marker commands to an `FPSplineFollowerReceiver`.
+
+Supported commands:
+
+- `Pause`
+- `Resume`
+- `Stop`
+- `Unstop`
+- `SetSpeedMultiplier`
+- `WarpToT`
+- `SetT`
+- `NewSpline`
+
+Markers can optionally pass an `AnimationClip` to the follower's Animator. If that
+Animator has an `FPAnimationInjector`, the command can inject the clip while the
+spline movement pauses, resumes, or stops.
+
+For `NewSpline`, populate `FPSplineFollowerReceiver.OrderedSplineContainers` and
+use `SplineContainerIndex` on the marker.
+
+### Activation Timeline Markers
+
+`FPActivationTrack` is a marker track for GameObject activation state.
+
+- Add an `FPActivationTrack` to a Timeline.
+- Add `FPActivationMarker` markers.
+- Set each marker to `Activate` or `Deactivate`.
+- Bind the target through the track binding or use `OverrideTarget`.
+- Add an `FPActivationReceiver` and assign its `Director`.
+
+Unlike a simple play-only notification, the editor scrub driver can rebuild target
+activation deterministically while Timeline is evaluated or scrubbed. This is useful
+when authoring marker-heavy Timeline sequences.
+
+### Environment Profiles
+
+The environment system provides runtime rendering profile swaps and blends.
+
+Create assets from:
+
+- `FuzzPhyte/Utility/Rendering/Environment Profile`
+- `FuzzPhyte/Utility/Rendering/SystemData`
+
+`FP_EnvironmentProfile` contains:
+
+- skybox cubemap or material
+- ambient settings
+- reflection settings
+- optional fog
+- key light definition
+- additional light definitions
+- optional global URP `VolumeProfile`
+
+`FP_EnvironmentSystem` applies or blends profiles:
+
+```csharp
+using FuzzPhyte.Utility.Animation.Environment;
+using UnityEngine;
+
+public class EnvironmentSwapExample : MonoBehaviour
+{
+    public FP_EnvironmentSystem System;
+    public FP_EnvironmentProfile DayProfile;
+    public FP_EnvironmentProfile NightProfile;
+
+    public void ApplyDay()
+    {
+        System.ApplyProfile(DayProfile);
+    }
+
+    public void BlendToNight()
+    {
+        System.BlendToProfile(NightProfile, 1.5f);
+    }
+}
+```
+
+`FP_EnvironmentBinder` can apply a profile when its GameObject is enabled, or blend
+to an action profile through `TriggerApplyActionProfile()`.
+
+For cubemap blending, assign `SkyboxSingleCubemapMaterial` and `SkyboxBlendMaterial`
+on `FP_EnvironmentSystemData`. The blend shader/material must expose `_CubeA`,
+`_CubeB`, and `_Blend`.
+
+## Samples
+
+Import `Samples~/SamplesURP` through Unity Package Manager.
+
+Included sample areas:
+
+- `IK`: test character, controllers, and `testAnim.unity`.
+- `FollowSpline`: spline-follow Timeline sample and animation clips.
+- `Environment`: environment profile assets, skybox materials, URP volume asset, and `EnvironmentSample.unity`.
+
+The skybox sample readme credits original raw skybox images from the 3DWorld GitHub
+repository by user `fegennari`.
+
+## Editor Tools
+
+Editor scripts include:
+
+- `FPIKManagerEditor`: custom inspector for IK setup.
+- `FPSplineCommandMarkerEditor`: color/icon Timeline marker drawing for spline commands.
+- `FPActivationMarkerEditor`: custom marker inspector.
+- `FPActivationMarkerDrawer`: Timeline marker drawing for activation commands.
+- `FPActivationTimelineScrubDriver`: editor update hook that rebuilds activation state during Timeline scrubbing.
+
+## Extending
+
+Use the package as a set of focused building blocks:
+
+- Add new command marker types when a Timeline needs to drive more than spline state.
+- Derive custom spline followers if your path movement needs custom orientation or gating.
+- Wrap `IAnimInjection` when higher-level systems need to request gestures without knowing about Playables.
+- Create project-specific environment profiles and binders for scene regions, gameplay phases, or Timeline events.
+- Keep environment profile assets data-only; place scene references on systems, binders, or receivers.
 
 ## Dependencies
 
-Please see the [package.json](./package.json) file for more information.
+Please see [package.json](package.json) for Unity package dependencies.
+
+Runtime assembly references:
+
+- `com.fuzzphyte.utility`
+- `Unity.Animation.Rigging`
+- `Unity.Splines`
+- `Unity.Mathematics`
+- `Unity.Timeline`
+- `Unity.RenderPipelines.Core.Runtime`
+
+Environment assembly references:
+
+- `com.fuzzphyte.utility`
+- `com.fuzzphyte.utility.fpsystem`
+- `Unity.RenderPipelines.Core.Runtime`
 
 ## License Notes
 
-* This software running a dual license
-* Most of the work this repository holds is driven by the development process from the team over at Unity3D :heart: to their never ending work on providing fantastic documentation and tutorials that have allowed this to be born into the world.
-* I personally feel that software and it's practices should be out in the public domain as often as possible, I also strongly feel that the capitalization of people's free contribution shouldn't be taken advantage of.
-  * If you want to use this software to generate a profit for you/business I feel that you should equally 'pay up' and in that theory I support strong copyleft licenses.
-  * If you feel that you cannot adhere to the GPLv3 as a business/profit please reach out to me directly as I am willing to listen to your needs and there are other options in how licenses can be drafted for specific use cases, be warned: you probably won't like them :rocket:
-
-### Educational and Research Use MIT Creative Commons
-
-* If you are using this at a Non-Profit and/or are you yourself an educator and want to use this for your classes and for all student use please adhere to the MIT Creative Commons License
-* If you are using this back at a research institution for personal research and/or funded research please adhere to the MIT Creative Commons License
-  * If the funding line is affiliated with an [SBIR](https://www.sbir.gov) be aware that when/if you transfer this work to a small business that work will have to be moved under the secondary license as mentioned below.
-
-### Commercial and Business Use GPLv3 License
-
-* For commercial/business use please adhere by the GPLv3 License
-* Even if you are giving the product away and there is no financial exchange you still must adhere to the GPLv3 License
+See [LICENSE.md](LICENSE.md) for details.
 
 ## Contact
 
-* [John Shull](mailto:JShull@fuzzphyte.com)
-
-### Additional Notes
+- [John Shull](mailto:JShull@fuzzphyte.com)

@@ -1,3 +1,12 @@
+// Copyright (c) 2026 John B. Shull
+// FuzzPhyte LLC is a company associated with John B. Shull
+// This file is part of FP_Animation package.
+//
+// Public license: GNU GPLv3-or-later.
+// Commercial/proprietary use requires a separate license from John B. Shull.
+//
+// See LICENSE.md COMMERCIAL-LICENSE.md, and NOTICE.md.
+
 namespace FuzzPhyte.Utility.Animation.Editor
 {
 #if UNITY_EDITOR
@@ -55,11 +64,11 @@ namespace FuzzPhyte.Utility.Animation.Editor
                 var n = names[i];
                 if (string.IsNullOrEmpty(n)) continue;
 
-                // FindTexture is “quiet” compared to IconContent (won’t log errors every draw)
+                // FindTexture is ï¿½quietï¿½ compared to IconContent (wonï¿½t log errors every draw)
                 var tex = EditorGUIUtility.FindTexture(n);
                 if (tex != null) return tex;
 
-                // Some icons are only available via IconContent in some versions—still guard it.
+                // Some icons are only available via IconContent in some versionsï¿½still guard it.
                 var gc = EditorGUIUtility.IconContent(n);
                 if (gc != null && gc.image is Texture2D t2d) return t2d;
             }
