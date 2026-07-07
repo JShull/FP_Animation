@@ -117,6 +117,7 @@ Core fields:
 - `OrientToTangent`: rotates the target to face the spline tangent.
 - `OrientToTangentYawOnly`: removes pitch from tangent rotation.
 - `LoopSpline`: wraps back to zero when free-running reaches the end.
+- `VehicleMode`: optionally applies spline-derived wheel steering and axle bump visuals.
 
 Free-running setup:
 
@@ -134,6 +135,19 @@ Timeline setup:
 3. Add an `FP Spline Follow Track` to a Timeline.
 4. Bind the track to the `FPSplineFollower`.
 5. Add `FPSplineFollowClip` clips to drive `StartT`, `EndT`, and `ProgressCurve`.
+
+Vehicle visual setup:
+
+1. Enable `VehicleMode`.
+2. Assign `FrontLeftWheel` and `FrontRightWheel` if the front wheel visuals should steer.
+3. Tune `WheelSteerLookAheadDistance`, `MaxWheelSteerAngle`, and the per-wheel steer multipliers.
+4. Assign `FrontAxleRoot` and/or `RearAxleRoot` if bump zones should offset axle visuals.
+5. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
+6. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
+
+Vehicle bump zones are pure follower-derived visuals. They do not move the target
+off the spline and do not require Timeline marker commands; Timeline clips drive
+`t` as usual, and steering/bumps are evaluated from that current spline position.
 
 ### Spline Timeline Commands
 

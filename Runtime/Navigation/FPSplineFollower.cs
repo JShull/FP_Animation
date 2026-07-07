@@ -1,8 +1,35 @@
 ﻿namespace FuzzPhyte.Utility.Animation
 {
+    using System.Collections.Generic;
     using UnityEngine;
     using UnityEngine.Splines;
     using Unity.Mathematics;
+
+    [System.Serializable]
+    public enum FPSplineVehicleBumpAxle
+    {
+        Front,
+        Rear,
+        Both
+    }
+
+    [System.Serializable]
+    public class FPSplineVehicleBumpZone
+    {
+        public string Name = "Bump";
+        [Range(0f, 1f)] public float CenterT = 0.5f;
+        [Min(0.0001f)] public float HalfWidthT = 0.025f;
+        public float HeightOffset = 0.1f;
+        public FPSplineVehicleBumpAxle Axle = FPSplineVehicleBumpAxle.Both;
+        public AnimationCurve Profile = new AnimationCurve(
+            new Keyframe(0f, 0f),
+            new Keyframe(0.5f, 1f),
+            new Keyframe(1f, 0f));
+
+        public bool AppliesToFront => Axle == FPSplineVehicleBumpAxle.Front || Axle == FPSplineVehicleBumpAxle.Both;
+        public bool AppliesToRear => Axle == FPSplineVehicleBumpAxle.Rear || Axle == FPSplineVehicleBumpAxle.Both;
+    }
+
     //Designer workflow: drop a FP_SplineFollowTrack, bind to your NPC (with FP_SplineFollower).
     //Add clips that move from startT → endT over each clip’s duration. Use the curve for ease-in/out, holds, etc.
     public class FPSplineFollower : MonoBehaviour
@@ -43,12 +70,68 @@
         protected bool _paused;
         protected bool _stopped;
 
+        [Header("Vehicle Visuals")]
+        [Tooltip("If true, apply spline-derived vehicle visual steering and bump offsets after the target follows the spline.")]
+        public bool VehicleMode = false;
+        [Tooltip("Front-left wheel visual. Only local Y rotation is modified.")]
+        public Transform FrontLeftWheel;
+        [Tooltip("Front-right wheel visual. Only local Y rotation is modified.")]
+        public Transform FrontRightWheel;
+        [Min(0f), Tooltip("Maximum absolute local Y steering angle applied to the front wheel visuals.")]
+        public float MaxWheelSteerAngle = 35f;
+        [Min(0.0001f), Tooltip("Spline-local lookahead distance used to estimate upcoming turn direction.")]
+        public float WheelSteerLookAheadDistance = 0.75f;
+        [Tooltip("Multiplier applied to the signed spline yaw delta before clamping to MaxWheelSteerAngle.")]
+        public float WheelSteerSensitivity = 1f;
+        [Tooltip("Multiplier for the left wheel's local Y steering. Use -1 if the wheel hierarchy is mirrored.")]
+        public float FrontLeftWheelSteerMultiplier = 1f;
+        [Tooltip("Multiplier for the right wheel's local Y steering. Defaults mirrored for reflected wheel visuals.")]
+        public float FrontRightWheelSteerMultiplier = -1f;
+
+        [Header("Vehicle Axle Bumps")]
+        [Tooltip("Optional front axle visual root. Only local Y position is modified.")]
+        public Transform FrontAxleRoot;
+        [Tooltip("Optional rear axle visual root. Only local Y position is modified.")]
+        public Transform RearAxleRoot;
+        [Tooltip("Spline-local distance from the follower center to the front axle sample.")]
+        public float FrontAxleSplineOffset = 1f;
+        [Tooltip("Spline-local distance from the follower center to the rear axle sample.")]
+        public float RearAxleSplineOffset = -1f;
+        [Tooltip("Global multiplier for all vehicle bump zone height offsets.")]
+        public float VehicleBumpHeightMultiplier = 1f;
+        [Tooltip("Keeps bump zones ordered by CenterT when values change in the Inspector.")]
+        public bool SortVehicleBumpZonesByT = true;
+        public List<FPSplineVehicleBumpZone> VehicleBumpZones = new();
+
+        [Header("Vehicle Gizmos")]
+        public bool DrawVehicleBumpGizmos = true;
+        public bool DrawVehicleAxleGizmos = true;
+        [Min(2)] public int VehicleBumpGizmoSegments = 16;
+        [Min(0.001f)] public float VehicleBumpGizmoSize = 0.25f;
+        public Color VehicleBumpGizmoColor = new Color(0.1f, 0.75f, 1f, 0.85f);
+        public Color VehicleAxleGizmoColor = new Color(1f, 0.85f, 0.15f, 0.9f);
+
+        protected bool _vehicleVisualsCached;
+        protected Transform _cachedFrontLeftWheel;
+        protected Transform _cachedFrontRightWheel;
+        protected Transform _cachedFrontAxleRoot;
+        protected Transform _cachedRearAxleRoot;
+        protected Quaternion _frontLeftWheelBaseLocalRotation = Quaternion.identity;
+        protected Quaternion _frontRightWheelBaseLocalRotation = Quaternion.identity;
+        protected Vector3 _frontAxleBaseLocalPosition;
+        protected Vector3 _rearAxleBaseLocalPosition;
+        protected float _previousVehicleT;
+        protected bool _hasPreviousVehicleT;
+        protected float _vehicleTravelDirection = 1f;
+
 
         public virtual void HotSplineSwap(SplineContainer newContainer, float splineStartValue)
         {
             _paused = true;
             TheSpline = newContainer;
-            t = Mathf.Clamp01(splineStartValue);
+            float clampedValue = Mathf.Clamp01(splineStartValue);
+            UpdateVehicleTravelDirection(clampedValue);
+            t = clampedValue;
             UpdateTransform();
             _paused = false;
         }
@@ -77,6 +160,7 @@
             {
                 t = 0;
             }
+            UpdateVehicleTravelDirection(t);
             UpdateTransform();
         }
 
@@ -86,13 +170,17 @@
             if (!ForcePreviewIgnoreGates && (_stopped || _paused))
                 return;
 
-            t = Mathf.Clamp01(value);
+            float clampedValue = Mathf.Clamp01(value);
+            UpdateVehicleTravelDirection(clampedValue);
+            t = clampedValue;
             UpdateTransform();
         }
 
         public void WarpToNormalizedT(float value)  // ignores pause/stop; for teleports
         {
-            t = Mathf.Clamp01(value);
+            float clampedValue = Mathf.Clamp01(value);
+            UpdateVehicleTravelDirection(clampedValue);
+            t = clampedValue;
             UpdateTransform();
         }
 
@@ -134,6 +222,25 @@
         public virtual void Unstop() => _stopped = false;
         public virtual void SetSpeedMultiplier(float m) => SpeedMultiplier = Mathf.Max(0f, m);
 
+        public virtual void CaptureVehicleVisualDefaults()
+        {
+            _vehicleVisualsCached = false;
+            CacheVehicleVisualDefaults();
+        }
+
+        public virtual void SortVehicleBumpZones()
+        {
+            if (VehicleBumpZones == null) return;
+
+            VehicleBumpZones.Sort((a, b) =>
+            {
+                if (a == null && b == null) return 0;
+                if (a == null) return 1;
+                if (b == null) return -1;
+                return a.CenterT.CompareTo(b.CenterT);
+            });
+        }
+
         protected virtual void PassAnimationClip(AnimationClip clip,bool returnToOriginalClip)
         {
             if (TheAnimator != null)
@@ -167,15 +274,23 @@
             Vector3 worldPos = TheSpline.transform.TransformPoint(localPos);
             TheTarget.position = worldPos;
 
-            if (OrientToTangent)
+            Vector3 worldUp = TheSpline.transform.TransformDirection(TransformUp);
+            if (worldUp.sqrMagnitude <= 1e-6f)
+            {
+                worldUp = Vector3.up;
+            }
+
+            Vector3 worldTan = Vector3.zero;
+            bool hasWorldTangent = false;
+
+            if (OrientToTangent || VehicleMode)
             {
                 Vector3 localTan = (Vector3)sp.EvaluateTangent(t);
-                Vector3 worldTan = TheSpline.transform.TransformVector(localTan);
+                worldTan = TheSpline.transform.TransformVector(localTan);
+                hasWorldTangent = worldTan.sqrMagnitude > 1e-6f;
 
-                if (worldTan.sqrMagnitude > 1e-6f)
+                if (OrientToTangent && hasWorldTangent)
                 {
-                    Vector3 worldUp = TheSpline.transform.TransformDirection(TransformUp);
-
                     Vector3 forward = worldTan;
 
                     if (OrientToTangentYawOnly)
@@ -199,6 +314,326 @@
                     TheTarget.rotation = Quaternion.LookRotation(forward, worldUp);
                 }
             }
+
+            if (VehicleMode)
+            {
+                UpdateVehicleVisuals(sp, worldUp, hasWorldTangent ? worldTan : TheTarget.forward);
+            }
+        }
+
+        protected virtual void UpdateVehicleTravelDirection(float nextT)
+        {
+            if (!_hasPreviousVehicleT)
+            {
+                _previousVehicleT = nextT;
+                _hasPreviousVehicleT = true;
+                return;
+            }
+
+            float delta = nextT - _previousVehicleT;
+            if (LoopSpline)
+            {
+                if (delta > 0.5f)
+                {
+                    delta -= 1f;
+                }
+                else if (delta < -0.5f)
+                {
+                    delta += 1f;
+                }
+            }
+
+            if (Mathf.Abs(delta) > 0.0001f)
+            {
+                _vehicleTravelDirection = Mathf.Sign(delta);
+            }
+
+            _previousVehicleT = nextT;
+        }
+
+        protected virtual void UpdateVehicleVisuals(Spline sp, Vector3 worldUp, Vector3 worldTangent)
+        {
+            CacheVehicleVisualDefaults();
+
+            float steerAngle = CalculateVehicleSteerAngle(sp, worldUp, worldTangent);
+            ApplyVehicleWheelSteer(steerAngle);
+            ApplyVehicleBumps(sp);
+        }
+
+        protected virtual void CacheVehicleVisualDefaults()
+        {
+            bool sameReferences =
+                _vehicleVisualsCached &&
+                _cachedFrontLeftWheel == FrontLeftWheel &&
+                _cachedFrontRightWheel == FrontRightWheel &&
+                _cachedFrontAxleRoot == FrontAxleRoot &&
+                _cachedRearAxleRoot == RearAxleRoot;
+
+            if (sameReferences)
+            {
+                return;
+            }
+
+            _cachedFrontLeftWheel = FrontLeftWheel;
+            _cachedFrontRightWheel = FrontRightWheel;
+            _cachedFrontAxleRoot = FrontAxleRoot;
+            _cachedRearAxleRoot = RearAxleRoot;
+
+            if (FrontLeftWheel != null)
+            {
+                _frontLeftWheelBaseLocalRotation = FrontLeftWheel.localRotation;
+            }
+
+            if (FrontRightWheel != null)
+            {
+                _frontRightWheelBaseLocalRotation = FrontRightWheel.localRotation;
+            }
+
+            if (FrontAxleRoot != null)
+            {
+                _frontAxleBaseLocalPosition = FrontAxleRoot.localPosition;
+            }
+
+            if (RearAxleRoot != null)
+            {
+                _rearAxleBaseLocalPosition = RearAxleRoot.localPosition;
+            }
+
+            _vehicleVisualsCached = true;
+        }
+
+        protected virtual float CalculateVehicleSteerAngle(Spline sp, Vector3 worldUp, Vector3 worldTangent)
+        {
+            if (sp == null || worldTangent.sqrMagnitude <= 1e-6f)
+            {
+                return 0f;
+            }
+
+            Vector3 currentForward = Vector3.ProjectOnPlane(worldTangent, worldUp);
+            if (currentForward.sqrMagnitude <= 1e-6f)
+            {
+                return 0f;
+            }
+
+            float travelSign = Mathf.Approximately(_vehicleTravelDirection, 0f) ? 1f : Mathf.Sign(_vehicleTravelDirection);
+            float lookAheadT = GetTAtSplineDistanceOffset(sp, t, WheelSteerLookAheadDistance * travelSign);
+            Vector3 lookAheadLocalTan = (Vector3)sp.EvaluateTangent(lookAheadT);
+            Vector3 lookAheadWorldTan = TheSpline.transform.TransformVector(lookAheadLocalTan);
+            Vector3 lookAheadForward = Vector3.ProjectOnPlane(lookAheadWorldTan, worldUp);
+
+            if (lookAheadForward.sqrMagnitude <= 1e-6f)
+            {
+                return 0f;
+            }
+
+            float signedYaw = Vector3.SignedAngle(currentForward.normalized, lookAheadForward.normalized, worldUp.normalized);
+            return Mathf.Clamp(signedYaw * WheelSteerSensitivity, -MaxWheelSteerAngle, MaxWheelSteerAngle);
+        }
+
+        protected virtual void ApplyVehicleWheelSteer(float steerAngle)
+        {
+            if (FrontLeftWheel != null)
+            {
+                FrontLeftWheel.localRotation = _frontLeftWheelBaseLocalRotation *
+                                               Quaternion.AngleAxis(steerAngle * FrontLeftWheelSteerMultiplier, Vector3.up);
+            }
+
+            if (FrontRightWheel != null)
+            {
+                FrontRightWheel.localRotation = _frontRightWheelBaseLocalRotation *
+                                                Quaternion.AngleAxis(steerAngle * FrontRightWheelSteerMultiplier, Vector3.up);
+            }
+        }
+
+        protected virtual void ApplyVehicleBumps(Spline sp)
+        {
+            if (sp == null) return;
+
+            float frontOffset = 0f;
+            float rearOffset = 0f;
+
+            if (VehicleBumpZones != null && VehicleBumpZones.Count > 0)
+            {
+                float frontT = GetTAtSplineDistanceOffset(sp, t, FrontAxleSplineOffset);
+                float rearT = GetTAtSplineDistanceOffset(sp, t, RearAxleSplineOffset);
+
+                frontOffset = EvaluateVehicleBumpOffset(frontT, true);
+                rearOffset = EvaluateVehicleBumpOffset(rearT, false);
+            }
+
+            if (FrontAxleRoot != null)
+            {
+                FrontAxleRoot.localPosition = _frontAxleBaseLocalPosition + Vector3.up * frontOffset;
+            }
+
+            if (RearAxleRoot != null)
+            {
+                RearAxleRoot.localPosition = _rearAxleBaseLocalPosition + Vector3.up * rearOffset;
+            }
+        }
+
+        protected virtual float EvaluateVehicleBumpOffset(float axleT, bool frontAxle)
+        {
+            float offset = 0f;
+
+            for (int i = 0; i < VehicleBumpZones.Count; i++)
+            {
+                var zone = VehicleBumpZones[i];
+                if (zone == null || zone.HalfWidthT <= 0f) continue;
+                if (frontAxle && !zone.AppliesToFront) continue;
+                if (!frontAxle && !zone.AppliesToRear) continue;
+
+                float distanceT = Mathf.Abs(axleT - zone.CenterT);
+                if (LoopSpline)
+                {
+                    distanceT = Mathf.Min(distanceT, 1f - distanceT);
+                }
+
+                if (distanceT > zone.HalfWidthT) continue;
+
+                float profileT = GetVehicleBumpProfileT(zone, axleT);
+                float profileValue = zone.Profile != null ? zone.Profile.Evaluate(profileT) : 1f;
+                offset += profileValue * zone.HeightOffset * VehicleBumpHeightMultiplier;
+            }
+
+            return offset;
+        }
+
+        protected virtual float GetVehicleBumpProfileT(FPSplineVehicleBumpZone zone, float sampleT)
+        {
+            float centerT = Mathf.Clamp01(zone.CenterT);
+            float shiftedSampleT = sampleT;
+
+            if (LoopSpline)
+            {
+                float delta = Mathf.DeltaAngle(centerT * 360f, sampleT * 360f) / 360f;
+                shiftedSampleT = centerT + delta;
+            }
+
+            return Mathf.InverseLerp(centerT - zone.HalfWidthT, centerT + zone.HalfWidthT, shiftedSampleT);
+        }
+
+        protected virtual float GetTAtSplineDistanceOffset(Spline sp, float fromT, float distanceOffset)
+        {
+            if (sp == null || Mathf.Approximately(distanceOffset, 0f))
+            {
+                return Mathf.Clamp01(fromT);
+            }
+
+            if (LoopSpline)
+            {
+                float length = sp.GetLength();
+                if (length > 0.0001f)
+                {
+                    return Mathf.Repeat(fromT + distanceOffset / length, 1f);
+                }
+            }
+
+            sp.GetPointAtLinearDistance(Mathf.Clamp01(fromT), distanceOffset, out float resultT);
+            return Mathf.Clamp01(resultT);
+        }
+
+        protected virtual Vector3 EvaluateVehicleWorldPosition(float sampleT)
+        {
+            if (TheSpline == null || TheSpline.Spline == null)
+            {
+                return transform.position;
+            }
+
+            Vector3 localPos = (Vector3)TheSpline.Spline.EvaluatePosition(Mathf.Clamp01(sampleT));
+            return TheSpline.transform.TransformPoint(localPos);
+        }
+
+        protected virtual void OnValidate()
+        {
+            t = Mathf.Clamp01(t);
+            pingPongValue = Mathf.Max(0f, pingPongValue);
+            MaxWheelSteerAngle = Mathf.Max(0f, MaxWheelSteerAngle);
+            WheelSteerLookAheadDistance = Mathf.Max(0.0001f, WheelSteerLookAheadDistance);
+            VehicleBumpGizmoSegments = Mathf.Max(2, VehicleBumpGizmoSegments);
+            VehicleBumpGizmoSize = Mathf.Max(0.001f, VehicleBumpGizmoSize);
+
+            if (VehicleBumpZones != null)
+            {
+                for (int i = 0; i < VehicleBumpZones.Count; i++)
+                {
+                    var zone = VehicleBumpZones[i];
+                    if (zone == null) continue;
+
+                    zone.CenterT = Mathf.Clamp01(zone.CenterT);
+                    zone.HalfWidthT = Mathf.Max(0.0001f, zone.HalfWidthT);
+                    if (zone.Profile == null)
+                    {
+                        zone.Profile = new AnimationCurve(
+                            new Keyframe(0f, 0f),
+                            new Keyframe(0.5f, 1f),
+                            new Keyframe(1f, 0f));
+                    }
+                }
+            }
+
+            if (SortVehicleBumpZonesByT)
+            {
+                SortVehicleBumpZones();
+            }
+
+            _vehicleVisualsCached = false;
+        }
+
+        protected virtual void OnDrawGizmosSelected()
+        {
+            if (TheSpline == null || TheSpline.Spline == null) return;
+            if (!VehicleMode) return;
+
+            var sp = TheSpline.Spline;
+
+            if (DrawVehicleBumpGizmos && VehicleBumpZones != null)
+            {
+                Gizmos.color = VehicleBumpGizmoColor;
+
+                for (int zoneIndex = 0; zoneIndex < VehicleBumpZones.Count; zoneIndex++)
+                {
+                    var zone = VehicleBumpZones[zoneIndex];
+                    if (zone == null) continue;
+
+                    float startT = zone.CenterT - zone.HalfWidthT;
+                    float endT = zone.CenterT + zone.HalfWidthT;
+                    Vector3 previous = EvaluateVehicleWorldPosition(NormalizeGizmoT(startT));
+
+                    for (int i = 1; i <= VehicleBumpGizmoSegments; i++)
+                    {
+                        float segmentT = Mathf.Lerp(startT, endT, i / (float)VehicleBumpGizmoSegments);
+                        Vector3 current = EvaluateVehicleWorldPosition(NormalizeGizmoT(segmentT));
+                        Gizmos.DrawLine(previous, current);
+                        previous = current;
+                    }
+
+                    Vector3 center = EvaluateVehicleWorldPosition(zone.CenterT);
+                    Vector3 worldUp = TheSpline.transform.TransformDirection(TransformUp);
+                    if (worldUp.sqrMagnitude <= 1e-6f)
+                    {
+                        worldUp = Vector3.up;
+                    }
+
+                    Gizmos.DrawWireSphere(center, VehicleBumpGizmoSize);
+                    Gizmos.DrawLine(center, center + worldUp.normalized * zone.HeightOffset * VehicleBumpHeightMultiplier);
+                }
+            }
+
+            if (DrawVehicleAxleGizmos)
+            {
+                Gizmos.color = VehicleAxleGizmoColor;
+                Vector3 front = EvaluateVehicleWorldPosition(GetTAtSplineDistanceOffset(sp, t, FrontAxleSplineOffset));
+                Vector3 rear = EvaluateVehicleWorldPosition(GetTAtSplineDistanceOffset(sp, t, RearAxleSplineOffset));
+                Gizmos.DrawWireSphere(front, VehicleBumpGizmoSize * 0.75f);
+                Gizmos.DrawWireCube(rear, Vector3.one * VehicleBumpGizmoSize * 1.25f);
+                Gizmos.DrawLine(front, rear);
+            }
+        }
+
+        protected virtual float NormalizeGizmoT(float value)
+        {
+            return LoopSpline ? Mathf.Repeat(value, 1f) : Mathf.Clamp01(value);
         }
     }
 }
