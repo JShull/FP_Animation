@@ -146,8 +146,10 @@ Vehicle visual setup:
 6. Use `InvertWheelRotatorDirection` if the visual wheel spin is backwards.
 7. Tune `VehicleWheelSpinSpeedMultiplier` or switch to `VehicleWheelDegreesPerWorldUnit` for art-directed spin.
 8. Assign `FrontAxleRoot` and/or `RearAxleRoot` if bump zones should offset axle visuals.
-9. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
-10. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
+9. Assign `VehicleBodyRoot` if front/rear axle bump offsets should lift and pitch the vehicle body.
+10. Tune `VehicleBodyPitchMultiplier`, `MaxVehicleBodyPitchAngle`, and `VehicleBodyHeightMultiplier`.
+11. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
+12. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
 
 Vehicle bump zones are pure follower-derived visuals. They do not move the target
 off the spline and do not require Timeline marker commands; Timeline clips drive
@@ -156,6 +158,9 @@ Listed `FP_RotateAroundAxis` wheel rotators receive a degrees-per-second value
 derived from current world movement speed. In tire-diameter mode the conversion is
 based on tire circumference, so held spline positions produce zero visual spin and
 follower speed changes automatically update wheel rotation speed.
+When `VehicleBodyRoot` is assigned, front and rear bump offsets also drive body
+height and pitch, approximating front lift around the rear axle and rear lift
+around the front axle.
 
 ### Spline Timeline Commands
 

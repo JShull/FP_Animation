@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Added spline-derived front wheel steering controls
     - Added `FP_RotateAroundAxis` wheel rotator speed sync driven by follower movement
     - Added tire-diameter based wheel spin conversion and rotator direction inversion
+    - Added front/rear axle derived vehicle body lift and pitch controls
     - Added ordered front/rear axle bump zones with configurable profiles
     - Added selected-object Gizmos for vehicle bump zones and axle sample locations
   - FP_RotateAroundAxis.cs

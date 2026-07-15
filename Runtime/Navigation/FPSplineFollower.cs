@@ -127,6 +127,21 @@
         public float RearAxleSplineOffset = -1f;
         [Tooltip("Global multiplier for all vehicle bump zone height offsets.")]
         public float VehicleBumpHeightMultiplier = 1f;
+        [Header("Vehicle Body Bumps")]
+        [Tooltip("Optional body visual root. Local Y position and local pitch are modified from front/rear axle bump offsets.")]
+        public Transform VehicleBodyRoot;
+        [Tooltip("If true, front/rear bump offsets also lift and pitch the body visual root.")]
+        public bool UseVehicleBodyBumpMotion = true;
+        [Tooltip("Wheelbase used for body pitch. Leave 0 to use the distance between FrontAxleSplineOffset and RearAxleSplineOffset.")]
+        public float VehicleBodyWheelbase = 0f;
+        [Tooltip("Local axis used for body pitch.")]
+        public Vector3 VehicleBodyPitchAxis = Vector3.right;
+        [Tooltip("Multiplier applied to body pitch. Use -1 if the body pitches in the wrong direction.")]
+        public float VehicleBodyPitchMultiplier = 1f;
+        [Min(0f), Tooltip("Maximum absolute pitch angle applied to the body visual root.")]
+        public float MaxVehicleBodyPitchAngle = 12f;
+        [Tooltip("Multiplier applied to average front/rear bump height before moving the body root on local Y.")]
+        public float VehicleBodyHeightMultiplier = 1f;
         [Tooltip("Keeps bump zones ordered by CenterT when values change in the Inspector.")]
         public bool SortVehicleBumpZonesByT = true;
         public List<FPSplineVehicleBumpZone> VehicleBumpZones = new();
@@ -144,10 +159,13 @@
         protected Transform _cachedFrontRightWheel;
         protected Transform _cachedFrontAxleRoot;
         protected Transform _cachedRearAxleRoot;
+        protected Transform _cachedVehicleBodyRoot;
         protected Quaternion _frontLeftWheelBaseLocalRotation = Quaternion.identity;
         protected Quaternion _frontRightWheelBaseLocalRotation = Quaternion.identity;
+        protected Quaternion _vehicleBodyBaseLocalRotation = Quaternion.identity;
         protected Vector3 _frontAxleBaseLocalPosition;
         protected Vector3 _rearAxleBaseLocalPosition;
+        protected Vector3 _vehicleBodyBaseLocalPosition;
         protected float _previousVehicleT;
         protected bool _hasPreviousVehicleT;
         protected float _vehicleTravelDirection = 1f;
@@ -419,7 +437,8 @@
                 _cachedFrontLeftWheel == FrontLeftWheel &&
                 _cachedFrontRightWheel == FrontRightWheel &&
                 _cachedFrontAxleRoot == FrontAxleRoot &&
-                _cachedRearAxleRoot == RearAxleRoot;
+                _cachedRearAxleRoot == RearAxleRoot &&
+                _cachedVehicleBodyRoot == VehicleBodyRoot;
 
             if (sameReferences)
             {
@@ -430,6 +449,7 @@
             _cachedFrontRightWheel = FrontRightWheel;
             _cachedFrontAxleRoot = FrontAxleRoot;
             _cachedRearAxleRoot = RearAxleRoot;
+            _cachedVehicleBodyRoot = VehicleBodyRoot;
 
             if (FrontLeftWheel != null)
             {
@@ -449,6 +469,12 @@
             if (RearAxleRoot != null)
             {
                 _rearAxleBaseLocalPosition = RearAxleRoot.localPosition;
+            }
+
+            if (VehicleBodyRoot != null)
+            {
+                _vehicleBodyBaseLocalPosition = VehicleBodyRoot.localPosition;
+                _vehicleBodyBaseLocalRotation = VehicleBodyRoot.localRotation;
             }
 
             _vehicleVisualsCached = true;
@@ -611,6 +637,53 @@
             {
                 RearAxleRoot.localPosition = _rearAxleBaseLocalPosition + Vector3.up * rearOffset;
             }
+
+            ApplyVehicleBodyBumpMotion(frontOffset, rearOffset);
+        }
+
+        protected virtual void ApplyVehicleBodyBumpMotion(float frontOffset, float rearOffset)
+        {
+            if (VehicleBodyRoot == null)
+            {
+                return;
+            }
+
+            if (!UseVehicleBodyBumpMotion)
+            {
+                VehicleBodyRoot.localPosition = _vehicleBodyBaseLocalPosition;
+                VehicleBodyRoot.localRotation = _vehicleBodyBaseLocalRotation;
+                return;
+            }
+
+            float averageLift = (frontOffset + rearOffset) * 0.5f * VehicleBodyHeightMultiplier;
+            float wheelbase = GetVehicleBodyWheelbase();
+            float pitchAngle = 0f;
+
+            if (wheelbase > 0.0001f)
+            {
+                pitchAngle = Mathf.Atan2(frontOffset - rearOffset, wheelbase) * Mathf.Rad2Deg;
+                pitchAngle = Mathf.Clamp(
+                    pitchAngle * VehicleBodyPitchMultiplier,
+                    -MaxVehicleBodyPitchAngle,
+                    MaxVehicleBodyPitchAngle);
+            }
+
+            Vector3 pitchAxis = VehicleBodyPitchAxis.sqrMagnitude > 1e-6f
+                ? VehicleBodyPitchAxis.normalized
+                : Vector3.right;
+
+            VehicleBodyRoot.localPosition = _vehicleBodyBaseLocalPosition + Vector3.up * averageLift;
+            VehicleBodyRoot.localRotation = _vehicleBodyBaseLocalRotation * Quaternion.AngleAxis(pitchAngle, pitchAxis);
+        }
+
+        protected virtual float GetVehicleBodyWheelbase()
+        {
+            if (VehicleBodyWheelbase > 0.0001f)
+            {
+                return VehicleBodyWheelbase;
+            }
+
+            return Mathf.Abs(FrontAxleSplineOffset - RearAxleSplineOffset);
         }
 
         protected virtual float EvaluateVehicleBumpOffset(float axleT, bool frontAxle)
@@ -694,6 +767,12 @@
             VehicleWheelDiameter = Mathf.Max(0.0001f, VehicleWheelDiameter);
             VehicleWheelDegreesPerWorldUnit = Mathf.Max(0f, VehicleWheelDegreesPerWorldUnit);
             VehicleWheelSpinSpeedMultiplier = Mathf.Max(0f, VehicleWheelSpinSpeedMultiplier);
+            VehicleBodyWheelbase = Mathf.Max(0f, VehicleBodyWheelbase);
+            MaxVehicleBodyPitchAngle = Mathf.Max(0f, MaxVehicleBodyPitchAngle);
+            if (VehicleBodyPitchAxis.sqrMagnitude <= 1e-6f)
+            {
+                VehicleBodyPitchAxis = Vector3.right;
+            }
             VehicleBumpGizmoSegments = Mathf.Max(2, VehicleBumpGizmoSegments);
             VehicleBumpGizmoSize = Mathf.Max(0.001f, VehicleBumpGizmoSize);
 
