@@ -15,6 +15,13 @@
     }
 
     [System.Serializable]
+    public enum FPSplineVehicleWheelSpinSpeedMode
+    {
+        TireDiameter,
+        DegreesPerWorldUnit
+    }
+
+    [System.Serializable]
     public class FPSplineVehicleBumpZone
     {
         public string Name = "Bump";
@@ -94,12 +101,20 @@
         public List<FP_RotateAroundAxis> VehicleWheelRotators = new();
         [Tooltip("If true, Vehicle Mode pushes visual spin speed into the listed FP_RotateAroundAxis components.")]
         public bool SyncVehicleWheelRotatorSpeed = true;
+        [Tooltip("How the follower converts world movement into FP_RotateAroundAxis degrees-per-second.")]
+        public FPSplineVehicleWheelSpinSpeedMode VehicleWheelSpinSpeedMode = FPSplineVehicleWheelSpinSpeedMode.TireDiameter;
+        [Min(0.0001f), Tooltip("Visual tire diameter in world units. Used when spin speed mode is TireDiameter.")]
+        public float VehicleWheelDiameter = 1f;
         [Min(0f), Tooltip("Degrees applied per world unit travelled. One full visual wheel turn per unit is 360.")]
         public float VehicleWheelDegreesPerWorldUnit = 360f;
+        [Min(0f), Tooltip("Final multiplier applied after movement speed is converted into wheel rotation speed.")]
+        public float VehicleWheelSpinSpeedMultiplier = 1f;
         [Tooltip("If true, listed rotators are switched to continuous speed mode when Vehicle Mode updates.")]
         public bool ForceWheelRotatorsContinuousSpeedMode = true;
         [Tooltip("If true, wheel rotator direction follows the spline travel direction.")]
         public bool SyncWheelRotatorDirection = true;
+        [Tooltip("If true, reverses the direction sent to the listed wheel rotators.")]
+        public bool InvertWheelRotatorDirection = false;
 
         [Header("Vehicle Axle Bumps")]
         [Tooltip("Optional front axle visual root. Only local Y position is modified.")]
@@ -511,13 +526,24 @@
             if (deltaTime > 0.0001f)
             {
                 float worldUnitsPerSecond = Vector3.Distance(worldPosition, _previousVehicleWheelRotatorWorldPosition) / deltaTime;
-                degreesPerSecond = worldUnitsPerSecond * VehicleWheelDegreesPerWorldUnit;
+                degreesPerSecond = worldUnitsPerSecond * CalculateVehicleWheelDegreesPerWorldUnit() * VehicleWheelSpinSpeedMultiplier;
             }
 
             _previousVehicleWheelRotatorWorldPosition = worldPosition;
             _previousVehicleWheelRotatorSampleTime = now;
 
             ApplyVehicleWheelRotatorSpeed(degreesPerSecond);
+        }
+
+        protected virtual float CalculateVehicleWheelDegreesPerWorldUnit()
+        {
+            if (VehicleWheelSpinSpeedMode == FPSplineVehicleWheelSpinSpeedMode.TireDiameter)
+            {
+                float circumference = Mathf.PI * Mathf.Max(0.0001f, VehicleWheelDiameter);
+                return 360f / circumference;
+            }
+
+            return Mathf.Max(0f, VehicleWheelDegreesPerWorldUnit);
         }
 
         protected virtual void ApplyVehicleWheelRotatorSpeed(float degreesPerSecond)
@@ -529,6 +555,10 @@
 
             float clampedSpeed = Mathf.Max(0f, degreesPerSecond);
             bool movingForward = _vehicleTravelDirection >= 0f;
+            if (InvertWheelRotatorDirection)
+            {
+                movingForward = !movingForward;
+            }
 
             for (int i = 0; i < VehicleWheelRotators.Count; i++)
             {
@@ -661,7 +691,9 @@
             pingPongValue = Mathf.Max(0f, pingPongValue);
             MaxWheelSteerAngle = Mathf.Max(0f, MaxWheelSteerAngle);
             WheelSteerLookAheadDistance = Mathf.Max(0.0001f, WheelSteerLookAheadDistance);
+            VehicleWheelDiameter = Mathf.Max(0.0001f, VehicleWheelDiameter);
             VehicleWheelDegreesPerWorldUnit = Mathf.Max(0f, VehicleWheelDegreesPerWorldUnit);
+            VehicleWheelSpinSpeedMultiplier = Mathf.Max(0f, VehicleWheelSpinSpeedMultiplier);
             VehicleBumpGizmoSegments = Mathf.Max(2, VehicleBumpGizmoSegments);
             VehicleBumpGizmoSize = Mathf.Max(0.001f, VehicleBumpGizmoSize);
 
