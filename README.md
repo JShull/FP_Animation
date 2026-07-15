@@ -141,13 +141,18 @@ Vehicle visual setup:
 1. Enable `VehicleMode`.
 2. Assign `FrontLeftWheel` and `FrontRightWheel` if the front wheel visuals should steer.
 3. Tune `WheelSteerLookAheadDistance`, `MaxWheelSteerAngle`, and the per-wheel steer multipliers.
-4. Assign `FrontAxleRoot` and/or `RearAxleRoot` if bump zones should offset axle visuals.
-5. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
-6. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
+4. Add any misc spinning wheel visuals to `VehicleWheelRotators` if they use `FP_RotateAroundAxis`.
+5. Tune `VehicleWheelDegreesPerWorldUnit` to control visual wheel spin speed from follower movement.
+6. Assign `FrontAxleRoot` and/or `RearAxleRoot` if bump zones should offset axle visuals.
+7. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
+8. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
 
 Vehicle bump zones are pure follower-derived visuals. They do not move the target
 off the spline and do not require Timeline marker commands; Timeline clips drive
 `t` as usual, and steering/bumps are evaluated from that current spline position.
+Listed `FP_RotateAroundAxis` wheel rotators receive a degrees-per-second value
+derived from current world movement speed, so held spline positions produce zero
+visual spin.
 
 ### Spline Timeline Commands
 

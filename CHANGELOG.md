@@ -15,8 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - FPSplineFollower.cs
     - Added optional vehicle visual mode for spline followers
     - Added spline-derived front wheel steering controls
+    - Added `FP_RotateAroundAxis` wheel rotator speed sync driven by follower movement
     - Added ordered front/rear axle bump zones with configurable profiles
     - Added selected-object Gizmos for vehicle bump zones and axle sample locations
+  - FP_RotateAroundAxis.cs
+    - Added public setters for degrees-per-second and continuous-speed mode
   - FPSplineFollowerEditor.cs
     - Added a custom inspector that hides vehicle-only fields unless `VehicleMode` is enabled
   - README.md

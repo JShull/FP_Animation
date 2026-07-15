@@ -1,6 +1,7 @@
 ﻿namespace FuzzPhyte.Utility.Animation
 {
     using System.Collections.Generic;
+    using FuzzPhyte.Utility;
     using UnityEngine;
     using UnityEngine.Splines;
     using Unity.Mathematics;
@@ -88,6 +89,18 @@
         [Tooltip("Multiplier for the right wheel's local Y steering. Defaults mirrored for reflected wheel visuals.")]
         public float FrontRightWheelSteerMultiplier = -1f;
 
+        [Header("Vehicle Wheel Spin")]
+        [Tooltip("Optional wheel/spinner visuals driven by FP_RotateAroundAxis degrees-per-second.")]
+        public List<FP_RotateAroundAxis> VehicleWheelRotators = new();
+        [Tooltip("If true, Vehicle Mode pushes visual spin speed into the listed FP_RotateAroundAxis components.")]
+        public bool SyncVehicleWheelRotatorSpeed = true;
+        [Min(0f), Tooltip("Degrees applied per world unit travelled. One full visual wheel turn per unit is 360.")]
+        public float VehicleWheelDegreesPerWorldUnit = 360f;
+        [Tooltip("If true, listed rotators are switched to continuous speed mode when Vehicle Mode updates.")]
+        public bool ForceWheelRotatorsContinuousSpeedMode = true;
+        [Tooltip("If true, wheel rotator direction follows the spline travel direction.")]
+        public bool SyncWheelRotatorDirection = true;
+
         [Header("Vehicle Axle Bumps")]
         [Tooltip("Optional front axle visual root. Only local Y position is modified.")]
         public Transform FrontAxleRoot;
@@ -123,6 +136,9 @@
         protected float _previousVehicleT;
         protected bool _hasPreviousVehicleT;
         protected float _vehicleTravelDirection = 1f;
+        protected Vector3 _previousVehicleWheelRotatorWorldPosition;
+        protected float _previousVehicleWheelRotatorSampleTime;
+        protected bool _hasVehicleWheelRotatorSpeedSample;
 
 
         public virtual void HotSplineSwap(SplineContainer newContainer, float splineStartValue)
@@ -131,6 +147,7 @@
             TheSpline = newContainer;
             float clampedValue = Mathf.Clamp01(splineStartValue);
             UpdateVehicleTravelDirection(clampedValue);
+            ResetVehicleWheelRotatorSpeedSample();
             t = clampedValue;
             UpdateTransform();
             _paused = false;
@@ -180,14 +197,27 @@
         {
             float clampedValue = Mathf.Clamp01(value);
             UpdateVehicleTravelDirection(clampedValue);
+            ResetVehicleWheelRotatorSpeedSample();
             t = clampedValue;
             UpdateTransform();
         }
 
-        public virtual void SetPaused(bool paused) => _paused = paused;
+        public virtual void SetPaused(bool paused)
+        {
+            _paused = paused;
+            if (paused)
+            {
+                ApplyVehicleWheelRotatorSpeed(0f);
+            }
+            else
+            {
+                ResetVehicleWheelRotatorSpeedSample();
+            }
+        }
         public virtual void Pause(AnimationClip clip, bool returnToClip)
         {
             _paused = true;
+            ApplyVehicleWheelRotatorSpeed(0f);
             if (clip != null) { PassAnimationClip(clip, returnToClip); }
             
         }
@@ -200,6 +230,7 @@
         public virtual void Resume(AnimationClip clip, bool returnToClip, bool stopInjection)
         {
             _paused = false;
+            ResetVehicleWheelRotatorSpeedSample();
             if(clip!=null && stopInjection == true)
             {
                 Debug.LogError($"We shouldn't be stopping an injection and passing a clip, just pass the clip (injection will automatically stop old one and start passed one");
@@ -217,9 +248,14 @@
         public virtual void Stop(AnimationClip clip, bool returnToClip)
         {
             _stopped = true;
+            ApplyVehicleWheelRotatorSpeed(0f);
             if (clip != null) { PassAnimationClip(clip, returnToClip); }
         }
-        public virtual void Unstop() => _stopped = false;
+        public virtual void Unstop()
+        {
+            _stopped = false;
+            ResetVehicleWheelRotatorSpeedSample();
+        }
         public virtual void SetSpeedMultiplier(float m) => SpeedMultiplier = Mathf.Max(0f, m);
 
         public virtual void CaptureVehicleVisualDefaults()
@@ -317,7 +353,7 @@
 
             if (VehicleMode)
             {
-                UpdateVehicleVisuals(sp, worldUp, hasWorldTangent ? worldTan : TheTarget.forward);
+                UpdateVehicleVisuals(sp, worldPos, worldUp, hasWorldTangent ? worldTan : TheTarget.forward);
             }
         }
 
@@ -351,13 +387,14 @@
             _previousVehicleT = nextT;
         }
 
-        protected virtual void UpdateVehicleVisuals(Spline sp, Vector3 worldUp, Vector3 worldTangent)
+        protected virtual void UpdateVehicleVisuals(Spline sp, Vector3 worldPosition, Vector3 worldUp, Vector3 worldTangent)
         {
             CacheVehicleVisualDefaults();
 
             float steerAngle = CalculateVehicleSteerAngle(sp, worldUp, worldTangent);
             ApplyVehicleWheelSteer(steerAngle);
             ApplyVehicleBumps(sp);
+            UpdateVehicleWheelRotatorSpeed(worldPosition);
         }
 
         protected virtual void CacheVehicleVisualDefaults()
@@ -443,6 +480,80 @@
                 FrontRightWheel.localRotation = _frontRightWheelBaseLocalRotation *
                                                 Quaternion.AngleAxis(steerAngle * FrontRightWheelSteerMultiplier, Vector3.up);
             }
+        }
+
+        protected virtual void UpdateVehicleWheelRotatorSpeed(Vector3 worldPosition)
+        {
+            if (!VehicleMode || !SyncVehicleWheelRotatorSpeed || VehicleWheelRotators == null)
+            {
+                return;
+            }
+
+            if (_paused || _stopped)
+            {
+                ApplyVehicleWheelRotatorSpeed(0f);
+                ResetVehicleWheelRotatorSpeedSample();
+                return;
+            }
+
+            float now = Application.isPlaying ? Time.time : Time.realtimeSinceStartup;
+            if (!_hasVehicleWheelRotatorSpeedSample)
+            {
+                _previousVehicleWheelRotatorWorldPosition = worldPosition;
+                _previousVehicleWheelRotatorSampleTime = now;
+                _hasVehicleWheelRotatorSpeedSample = true;
+                ApplyVehicleWheelRotatorSpeed(0f);
+                return;
+            }
+
+            float deltaTime = now - _previousVehicleWheelRotatorSampleTime;
+            float degreesPerSecond = 0f;
+            if (deltaTime > 0.0001f)
+            {
+                float worldUnitsPerSecond = Vector3.Distance(worldPosition, _previousVehicleWheelRotatorWorldPosition) / deltaTime;
+                degreesPerSecond = worldUnitsPerSecond * VehicleWheelDegreesPerWorldUnit;
+            }
+
+            _previousVehicleWheelRotatorWorldPosition = worldPosition;
+            _previousVehicleWheelRotatorSampleTime = now;
+
+            ApplyVehicleWheelRotatorSpeed(degreesPerSecond);
+        }
+
+        protected virtual void ApplyVehicleWheelRotatorSpeed(float degreesPerSecond)
+        {
+            if (!VehicleMode || !SyncVehicleWheelRotatorSpeed || VehicleWheelRotators == null)
+            {
+                return;
+            }
+
+            float clampedSpeed = Mathf.Max(0f, degreesPerSecond);
+            bool movingForward = _vehicleTravelDirection >= 0f;
+
+            for (int i = 0; i < VehicleWheelRotators.Count; i++)
+            {
+                var rotator = VehicleWheelRotators[i];
+                if (rotator == null) continue;
+
+                if (ForceWheelRotatorsContinuousSpeedMode)
+                {
+                    rotator.SetContinuousSpeedMode(true);
+                }
+
+                if (SyncWheelRotatorDirection)
+                {
+                    rotator.SetDirection(movingForward);
+                }
+
+                rotator.SetDegreesPerSecond(clampedSpeed);
+            }
+        }
+
+        protected virtual void ResetVehicleWheelRotatorSpeedSample()
+        {
+            _hasVehicleWheelRotatorSpeedSample = false;
+            _previousVehicleWheelRotatorWorldPosition = Vector3.zero;
+            _previousVehicleWheelRotatorSampleTime = 0f;
         }
 
         protected virtual void ApplyVehicleBumps(Spline sp)
@@ -550,6 +661,7 @@
             pingPongValue = Mathf.Max(0f, pingPongValue);
             MaxWheelSteerAngle = Mathf.Max(0f, MaxWheelSteerAngle);
             WheelSteerLookAheadDistance = Mathf.Max(0.0001f, WheelSteerLookAheadDistance);
+            VehicleWheelDegreesPerWorldUnit = Mathf.Max(0f, VehicleWheelDegreesPerWorldUnit);
             VehicleBumpGizmoSegments = Mathf.Max(2, VehicleBumpGizmoSegments);
             VehicleBumpGizmoSize = Mathf.Max(0.001f, VehicleBumpGizmoSize);
 
