@@ -3,6 +3,7 @@
     using System.Collections.Generic;
     using FuzzPhyte.Utility;
     using UnityEngine;
+    using UnityEngine.Events;
     using UnityEngine.Splines;
     using Unity.Mathematics;
 
@@ -142,6 +143,11 @@
         public float MaxVehicleBodyPitchAngle = 12f;
         [Tooltip("Multiplier applied to average front/rear bump height before moving the body root on local Y.")]
         public float VehicleBodyHeightMultiplier = 1f;
+        [Header("Vehicle Bump Events")]
+        [Tooltip("Invoked once when the front axle enters an applicable bump zone.")]
+        public UnityEvent OnFrontVehicleBump = new UnityEvent();
+        [Tooltip("Invoked once when the rear axle enters an applicable bump zone.")]
+        public UnityEvent OnRearVehicleBump = new UnityEvent();
         [Tooltip("Keeps bump zones ordered by CenterT when values change in the Inspector.")]
         public bool SortVehicleBumpZonesByT = true;
         public List<FPSplineVehicleBumpZone> VehicleBumpZones = new();
@@ -172,6 +178,8 @@
         protected Vector3 _previousVehicleWheelRotatorWorldPosition;
         protected float _previousVehicleWheelRotatorSampleTime;
         protected bool _hasVehicleWheelRotatorSpeedSample;
+        protected bool _frontVehicleBumpActive;
+        protected bool _rearVehicleBumpActive;
 
 
         public virtual void HotSplineSwap(SplineContainer newContainer, float splineStartValue)
@@ -618,15 +626,19 @@
 
             float frontOffset = 0f;
             float rearOffset = 0f;
+            bool frontBumpActive = false;
+            bool rearBumpActive = false;
 
             if (VehicleBumpZones != null && VehicleBumpZones.Count > 0)
             {
                 float frontT = GetTAtSplineDistanceOffset(sp, t, FrontAxleSplineOffset);
                 float rearT = GetTAtSplineDistanceOffset(sp, t, RearAxleSplineOffset);
 
-                frontOffset = EvaluateVehicleBumpOffset(frontT, true);
-                rearOffset = EvaluateVehicleBumpOffset(rearT, false);
+                frontOffset = EvaluateVehicleBumpOffset(frontT, true, out frontBumpActive);
+                rearOffset = EvaluateVehicleBumpOffset(rearT, false, out rearBumpActive);
             }
+
+            UpdateVehicleBumpEvents(frontBumpActive, rearBumpActive);
 
             if (FrontAxleRoot != null)
             {
@@ -688,7 +700,13 @@
 
         protected virtual float EvaluateVehicleBumpOffset(float axleT, bool frontAxle)
         {
+            return EvaluateVehicleBumpOffset(axleT, frontAxle, out _);
+        }
+
+        protected virtual float EvaluateVehicleBumpOffset(float axleT, bool frontAxle, out bool bumpActive)
+        {
             float offset = 0f;
+            bumpActive = false;
 
             for (int i = 0; i < VehicleBumpZones.Count; i++)
             {
@@ -705,12 +723,29 @@
 
                 if (distanceT > zone.HalfWidthT) continue;
 
+                bumpActive = true;
                 float profileT = GetVehicleBumpProfileT(zone, axleT);
                 float profileValue = zone.Profile != null ? zone.Profile.Evaluate(profileT) : 1f;
                 offset += profileValue * zone.HeightOffset * VehicleBumpHeightMultiplier;
             }
 
             return offset;
+        }
+
+        protected virtual void UpdateVehicleBumpEvents(bool frontBumpActive, bool rearBumpActive)
+        {
+            if (frontBumpActive && !_frontVehicleBumpActive)
+            {
+                OnFrontVehicleBump?.Invoke();
+            }
+
+            if (rearBumpActive && !_rearVehicleBumpActive)
+            {
+                OnRearVehicleBump?.Invoke();
+            }
+
+            _frontVehicleBumpActive = frontBumpActive;
+            _rearVehicleBumpActive = rearBumpActive;
         }
 
         protected virtual float GetVehicleBumpProfileT(FPSplineVehicleBumpZone zone, float sampleT)

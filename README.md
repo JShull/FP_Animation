@@ -148,8 +148,9 @@ Vehicle visual setup:
 8. Assign `FrontAxleRoot` and/or `RearAxleRoot` if bump zones should offset axle visuals.
 9. Assign `VehicleBodyRoot` if front/rear axle bump offsets should lift and pitch the vehicle body.
 10. Tune `VehicleBodyPitchMultiplier`, `MaxVehicleBodyPitchAngle`, and `VehicleBodyHeightMultiplier`.
-11. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
-12. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
+11. Wire `OnFrontVehicleBump` and/or `OnRearVehicleBump` if entering a bump zone should trigger effects.
+12. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
+13. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
 
 Vehicle bump zones are pure follower-derived visuals. They do not move the target
 off the spline and do not require Timeline marker commands; Timeline clips drive
@@ -161,6 +162,8 @@ follower speed changes automatically update wheel rotation speed.
 When `VehicleBodyRoot` is assigned, front and rear bump offsets also drive body
 height and pitch, approximating front lift around the rear axle and rear lift
 around the front axle.
+`OnFrontVehicleBump` and `OnRearVehicleBump` fire once when their axle enters an
+applicable bump zone, then arm again after that axle leaves all matching zones.
 
 ### Spline Timeline Commands
 
