@@ -564,13 +564,13 @@
 
         protected virtual void ApplyVehicleWheelSteer(float steerAngle)
         {
-            if (FrontLeftWheel != null)
+            if (VehicleWheelLayout == FPSplineVehicleWheelLayout.FourWheel && FrontLeftWheel != null)
             {
                 FrontLeftWheel.localRotation = _frontLeftWheelBaseLocalRotation *
                                                Quaternion.AngleAxis(steerAngle * FrontLeftWheelSteerMultiplier, Vector3.up);
             }
 
-            if (FrontRightWheel != null)
+            if (VehicleWheelLayout == FPSplineVehicleWheelLayout.FourWheel && FrontRightWheel != null)
             {
                 FrontRightWheel.localRotation = _frontRightWheelBaseLocalRotation *
                                                 Quaternion.AngleAxis(steerAngle * FrontRightWheelSteerMultiplier, Vector3.up);

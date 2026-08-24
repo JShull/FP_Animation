@@ -154,6 +154,11 @@ Vehicle visual setup:
 14. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
 15. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
 
+For two-wheel setups, place `FP_RotateAroundAxis` on wheel spin transforms that
+are children of the fork/lean roots. Avoid assigning the same transform as both a
+wheel rotator and `TwoWheelFrontSteerRoot`, `TwoWheelLeanRoot`, or
+`VehicleBodyRoot`, because those roots receive steering/lean/body rotations.
+
 Vehicle bump zones are pure follower-derived visuals. They do not move the target
 off the spline and do not require Timeline marker commands; Timeline clips drive
 `t` as usual, and steering/bumps are evaluated from that current spline position.

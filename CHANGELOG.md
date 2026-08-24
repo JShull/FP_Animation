@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Added optional vehicle visual mode for spline followers
     - Added spline-derived front wheel steering controls
     - Added two-wheel vehicle layout support with optional fork steering and lean visuals
+    - Prevented two-wheel layout from writing car-style front wheel steering rotations
     - Added `FP_RotateAroundAxis` wheel rotator speed sync driven by follower movement
     - Added tire-diameter based wheel spin conversion and rotator direction inversion
     - Added front/rear axle derived vehicle body lift and pitch controls
