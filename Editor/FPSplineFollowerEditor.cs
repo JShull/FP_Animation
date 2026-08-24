@@ -22,6 +22,7 @@ namespace FuzzPhyte.Utility.Animation.Editor
             SerializedProperty property = serializedObject.GetIterator();
             bool enterChildren = true;
             bool drawVehicleFields = false;
+            bool drawTwoWheelFields = true;
 
             while (property.NextVisible(enterChildren))
             {
@@ -37,6 +38,11 @@ namespace FuzzPhyte.Utility.Animation.Editor
                     continue;
                 }
 
+                if (!drawTwoWheelFields && IsTwoWheelOnlyProperty(property.name))
+                {
+                    continue;
+                }
+
                 EditorGUILayout.PropertyField(property, true);
 
                 if (property.name == nameof(FPSplineFollower.VehicleMode))
@@ -47,9 +53,26 @@ namespace FuzzPhyte.Utility.Animation.Editor
                         break;
                     }
                 }
+                else if (property.name == nameof(FPSplineFollower.VehicleWheelLayout))
+                {
+                    drawTwoWheelFields = property.hasMultipleDifferentValues ||
+                                         property.enumValueIndex == (int)FPSplineVehicleWheelLayout.TwoWheel;
+                }
             }
 
             serializedObject.ApplyModifiedProperties();
+        }
+
+        private static bool IsTwoWheelOnlyProperty(string propertyName)
+        {
+            return propertyName == nameof(FPSplineFollower.TwoWheelFrontSteerRoot) ||
+                   propertyName == nameof(FPSplineFollower.TwoWheelFrontSteerAxis) ||
+                   propertyName == nameof(FPSplineFollower.TwoWheelFrontSteerMultiplier) ||
+                   propertyName == nameof(FPSplineFollower.TwoWheelLeanRoot) ||
+                   propertyName == nameof(FPSplineFollower.UseTwoWheelLean) ||
+                   propertyName == nameof(FPSplineFollower.TwoWheelLeanAxis) ||
+                   propertyName == nameof(FPSplineFollower.TwoWheelLeanMultiplier) ||
+                   propertyName == nameof(FPSplineFollower.MaxTwoWheelLeanAngle);
         }
     }
 }

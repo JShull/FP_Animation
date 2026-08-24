@@ -139,18 +139,20 @@ Timeline setup:
 Vehicle visual setup:
 
 1. Enable `VehicleMode`.
-2. Assign `FrontLeftWheel` and `FrontRightWheel` if the front wheel visuals should steer.
-3. Tune `WheelSteerLookAheadDistance`, `MaxWheelSteerAngle`, and the per-wheel steer multipliers.
-4. Add any misc spinning wheel visuals to `VehicleWheelRotators` if they use `FP_RotateAroundAxis`.
-5. Set `VehicleWheelSpinSpeedMode` to `TireDiameter` and enter `VehicleWheelDiameter` for physically scaled spin.
-6. Use `InvertWheelRotatorDirection` if the visual wheel spin is backwards.
-7. Tune `VehicleWheelSpinSpeedMultiplier` or switch to `VehicleWheelDegreesPerWorldUnit` for art-directed spin.
-8. Assign `FrontAxleRoot` and/or `RearAxleRoot` if bump zones should offset axle visuals.
-9. Assign `VehicleBodyRoot` if front/rear axle bump offsets should lift and pitch the vehicle body.
-10. Tune `VehicleBodyPitchMultiplier`, `MaxVehicleBodyPitchAngle`, and `VehicleBodyHeightMultiplier`.
-11. Wire `OnFrontVehicleBump` and/or `OnRearVehicleBump` if entering a bump zone should trigger effects.
-12. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
-13. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
+2. Leave `VehicleWheelLayout` as `FourWheel` for the existing car behavior, or switch to `TwoWheel` for bicycle/moped visuals.
+3. Assign `FrontLeftWheel` and `FrontRightWheel` if the front wheel visuals should steer.
+4. For two-wheel vehicles, assign `TwoWheelFrontSteerRoot` for fork/handlebar steering and optionally `TwoWheelLeanRoot`.
+5. Tune `WheelSteerLookAheadDistance`, `MaxWheelSteerAngle`, and the steer/lean multipliers.
+6. Add any misc spinning wheel visuals to `VehicleWheelRotators` if they use `FP_RotateAroundAxis`.
+7. Set `VehicleWheelSpinSpeedMode` to `TireDiameter` and enter `VehicleWheelDiameter` for physically scaled spin.
+8. Use `InvertWheelRotatorDirection` if the visual wheel spin is backwards.
+9. Tune `VehicleWheelSpinSpeedMultiplier` or switch to `VehicleWheelDegreesPerWorldUnit` for art-directed spin.
+10. Assign `FrontAxleRoot` and/or `RearAxleRoot` if bump zones should offset axle visuals.
+11. Assign `VehicleBodyRoot` if front/rear axle bump offsets should lift and pitch the vehicle body.
+12. Tune `VehicleBodyPitchMultiplier`, `MaxVehicleBodyPitchAngle`, and `VehicleBodyHeightMultiplier`.
+13. Wire `OnFrontVehicleBump` and/or `OnRearVehicleBump` if entering a bump zone should trigger effects.
+14. Add `VehicleBumpZones`; zones are sorted by `CenterT` in the inspector.
+15. Use the selected-object Gizmos to align bump zone centers/ranges and axle samples with scene geometry.
 
 Vehicle bump zones are pure follower-derived visuals. They do not move the target
 off the spline and do not require Timeline marker commands; Timeline clips drive
@@ -164,6 +166,8 @@ height and pitch, approximating front lift around the rear axle and rear lift
 around the front axle.
 `OnFrontVehicleBump` and `OnRearVehicleBump` fire once when their axle enters an
 applicable bump zone, then arm again after that axle leaves all matching zones.
+`VehicleWheelLayout` defaults to `FourWheel`; two-wheel fork steering and lean
+only run when the layout is set to `TwoWheel`.
 
 ### Spline Timeline Commands
 

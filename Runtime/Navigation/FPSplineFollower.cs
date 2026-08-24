@@ -23,6 +23,13 @@
     }
 
     [System.Serializable]
+    public enum FPSplineVehicleWheelLayout
+    {
+        FourWheel,
+        TwoWheel
+    }
+
+    [System.Serializable]
     public class FPSplineVehicleBumpZone
     {
         public string Name = "Bump";
@@ -82,6 +89,8 @@
         [Header("Vehicle Visuals")]
         [Tooltip("If true, apply spline-derived vehicle visual steering and bump offsets after the target follows the spline.")]
         public bool VehicleMode = false;
+        [Tooltip("FourWheel preserves the existing car behavior. TwoWheel enables optional fork steering and lean visuals.")]
+        public FPSplineVehicleWheelLayout VehicleWheelLayout = FPSplineVehicleWheelLayout.FourWheel;
         [Tooltip("Front-left wheel visual. Only local Y rotation is modified.")]
         public Transform FrontLeftWheel;
         [Tooltip("Front-right wheel visual. Only local Y rotation is modified.")]
@@ -96,6 +105,24 @@
         public float FrontLeftWheelSteerMultiplier = 1f;
         [Tooltip("Multiplier for the right wheel's local Y steering. Defaults mirrored for reflected wheel visuals.")]
         public float FrontRightWheelSteerMultiplier = -1f;
+
+        [Header("Two Wheel Vehicle Visuals")]
+        [Tooltip("Optional fork/handlebar/front assembly root. Only used when VehicleWheelLayout is TwoWheel.")]
+        public Transform TwoWheelFrontSteerRoot;
+        [Tooltip("Local axis used by the two-wheel front steer root.")]
+        public Vector3 TwoWheelFrontSteerAxis = Vector3.up;
+        [Tooltip("Multiplier applied to spline steering before rotating the two-wheel front steer root.")]
+        public float TwoWheelFrontSteerMultiplier = 1f;
+        [Tooltip("Optional lean root. If null, VehicleBodyRoot is used when available.")]
+        public Transform TwoWheelLeanRoot;
+        [Tooltip("If true, two-wheel vehicles lean from spline steering.")]
+        public bool UseTwoWheelLean = true;
+        [Tooltip("Local axis used for two-wheel lean.")]
+        public Vector3 TwoWheelLeanAxis = Vector3.forward;
+        [Tooltip("Multiplier applied to spline steering before leaning. Use -1 if the lean direction is wrong.")]
+        public float TwoWheelLeanMultiplier = -1f;
+        [Min(0f), Tooltip("Maximum absolute lean angle for two-wheel vehicles.")]
+        public float MaxTwoWheelLeanAngle = 18f;
 
         [Header("Vehicle Wheel Spin")]
         [Tooltip("Optional wheel/spinner visuals driven by FP_RotateAroundAxis degrees-per-second.")]
@@ -166,9 +193,13 @@
         protected Transform _cachedFrontAxleRoot;
         protected Transform _cachedRearAxleRoot;
         protected Transform _cachedVehicleBodyRoot;
+        protected Transform _cachedTwoWheelFrontSteerRoot;
+        protected Transform _cachedTwoWheelLeanRoot;
         protected Quaternion _frontLeftWheelBaseLocalRotation = Quaternion.identity;
         protected Quaternion _frontRightWheelBaseLocalRotation = Quaternion.identity;
         protected Quaternion _vehicleBodyBaseLocalRotation = Quaternion.identity;
+        protected Quaternion _twoWheelFrontSteerBaseLocalRotation = Quaternion.identity;
+        protected Quaternion _twoWheelLeanBaseLocalRotation = Quaternion.identity;
         protected Vector3 _frontAxleBaseLocalPosition;
         protected Vector3 _rearAxleBaseLocalPosition;
         protected Vector3 _vehicleBodyBaseLocalPosition;
@@ -435,6 +466,7 @@
             float steerAngle = CalculateVehicleSteerAngle(sp, worldUp, worldTangent);
             ApplyVehicleWheelSteer(steerAngle);
             ApplyVehicleBumps(sp);
+            ApplyTwoWheelLean(steerAngle);
             UpdateVehicleWheelRotatorSpeed(worldPosition);
         }
 
@@ -446,7 +478,9 @@
                 _cachedFrontRightWheel == FrontRightWheel &&
                 _cachedFrontAxleRoot == FrontAxleRoot &&
                 _cachedRearAxleRoot == RearAxleRoot &&
-                _cachedVehicleBodyRoot == VehicleBodyRoot;
+                _cachedVehicleBodyRoot == VehicleBodyRoot &&
+                _cachedTwoWheelFrontSteerRoot == TwoWheelFrontSteerRoot &&
+                _cachedTwoWheelLeanRoot == TwoWheelLeanRoot;
 
             if (sameReferences)
             {
@@ -458,6 +492,8 @@
             _cachedFrontAxleRoot = FrontAxleRoot;
             _cachedRearAxleRoot = RearAxleRoot;
             _cachedVehicleBodyRoot = VehicleBodyRoot;
+            _cachedTwoWheelFrontSteerRoot = TwoWheelFrontSteerRoot;
+            _cachedTwoWheelLeanRoot = TwoWheelLeanRoot;
 
             if (FrontLeftWheel != null)
             {
@@ -483,6 +519,16 @@
             {
                 _vehicleBodyBaseLocalPosition = VehicleBodyRoot.localPosition;
                 _vehicleBodyBaseLocalRotation = VehicleBodyRoot.localRotation;
+            }
+
+            if (TwoWheelFrontSteerRoot != null)
+            {
+                _twoWheelFrontSteerBaseLocalRotation = TwoWheelFrontSteerRoot.localRotation;
+            }
+
+            if (TwoWheelLeanRoot != null)
+            {
+                _twoWheelLeanBaseLocalRotation = TwoWheelLeanRoot.localRotation;
             }
 
             _vehicleVisualsCached = true;
@@ -528,6 +574,66 @@
             {
                 FrontRightWheel.localRotation = _frontRightWheelBaseLocalRotation *
                                                 Quaternion.AngleAxis(steerAngle * FrontRightWheelSteerMultiplier, Vector3.up);
+            }
+
+            ApplyTwoWheelFrontSteer(steerAngle);
+        }
+
+        protected virtual void ApplyTwoWheelFrontSteer(float steerAngle)
+        {
+            if (TwoWheelFrontSteerRoot == null)
+            {
+                return;
+            }
+
+            if (VehicleWheelLayout != FPSplineVehicleWheelLayout.TwoWheel)
+            {
+                TwoWheelFrontSteerRoot.localRotation = _twoWheelFrontSteerBaseLocalRotation;
+                return;
+            }
+
+            Vector3 steerAxis = TwoWheelFrontSteerAxis.sqrMagnitude > 1e-6f
+                ? TwoWheelFrontSteerAxis.normalized
+                : Vector3.up;
+
+            TwoWheelFrontSteerRoot.localRotation = _twoWheelFrontSteerBaseLocalRotation *
+                                                   Quaternion.AngleAxis(steerAngle * TwoWheelFrontSteerMultiplier, steerAxis);
+        }
+
+        protected virtual void ApplyTwoWheelLean(float steerAngle)
+        {
+            Transform leanRoot = TwoWheelLeanRoot != null ? TwoWheelLeanRoot : VehicleBodyRoot;
+            if (leanRoot == null)
+            {
+                return;
+            }
+
+            if (VehicleWheelLayout != FPSplineVehicleWheelLayout.TwoWheel || !UseTwoWheelLean)
+            {
+                if (TwoWheelLeanRoot != null)
+                {
+                    TwoWheelLeanRoot.localRotation = _twoWheelLeanBaseLocalRotation;
+                }
+                return;
+            }
+
+            Vector3 leanAxis = TwoWheelLeanAxis.sqrMagnitude > 1e-6f
+                ? TwoWheelLeanAxis.normalized
+                : Vector3.forward;
+
+            float leanAngle = Mathf.Clamp(
+                steerAngle * TwoWheelLeanMultiplier,
+                -MaxTwoWheelLeanAngle,
+                MaxTwoWheelLeanAngle);
+
+            if (TwoWheelLeanRoot != null)
+            {
+                TwoWheelLeanRoot.localRotation = _twoWheelLeanBaseLocalRotation *
+                                                 Quaternion.AngleAxis(leanAngle, leanAxis);
+            }
+            else
+            {
+                leanRoot.localRotation = leanRoot.localRotation * Quaternion.AngleAxis(leanAngle, leanAxis);
             }
         }
 
@@ -799,6 +905,15 @@
             pingPongValue = Mathf.Max(0f, pingPongValue);
             MaxWheelSteerAngle = Mathf.Max(0f, MaxWheelSteerAngle);
             WheelSteerLookAheadDistance = Mathf.Max(0.0001f, WheelSteerLookAheadDistance);
+            if (TwoWheelFrontSteerAxis.sqrMagnitude <= 1e-6f)
+            {
+                TwoWheelFrontSteerAxis = Vector3.up;
+            }
+            if (TwoWheelLeanAxis.sqrMagnitude <= 1e-6f)
+            {
+                TwoWheelLeanAxis = Vector3.forward;
+            }
+            MaxTwoWheelLeanAngle = Mathf.Max(0f, MaxTwoWheelLeanAngle);
             VehicleWheelDiameter = Mathf.Max(0.0001f, VehicleWheelDiameter);
             VehicleWheelDegreesPerWorldUnit = Mathf.Max(0f, VehicleWheelDegreesPerWorldUnit);
             VehicleWheelSpinSpeedMultiplier = Mathf.Max(0f, VehicleWheelSpinSpeedMultiplier);

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - FPSplineFollower.cs
     - Added optional vehicle visual mode for spline followers
     - Added spline-derived front wheel steering controls
+    - Added two-wheel vehicle layout support with optional fork steering and lean visuals
     - Added `FP_RotateAroundAxis` wheel rotator speed sync driven by follower movement
     - Added tire-diameter based wheel spin conversion and rotator direction inversion
     - Added front/rear axle derived vehicle body lift and pitch controls
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Added public setters for degrees-per-second and continuous-speed mode
   - FPSplineFollowerEditor.cs
     - Added a custom inspector that hides vehicle-only fields unless `VehicleMode` is enabled
+    - Hid two-wheel-only fields unless `VehicleWheelLayout` is set to `TwoWheel`
   - README.md
     - Documented vehicle visual setup for spline followers
 
