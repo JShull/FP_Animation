@@ -48,6 +48,38 @@
         public bool UseLftRigOffsetPos = false;
         public bool UseLftRigOffsetRot = false;
 
+        [Header("Foot IK Parameters")]
+        public bool UseFootIK = false;
+        [Range(1, 100)]
+        public float FootIKSpeed = 50;
+        public float FootReachProximityMax = 1.5f;
+
+        // right
+        public bool UseRightFootIK = false;
+        [Tooltip("Right foot target")]
+        public Transform RightFootTarget;
+        [Tooltip("Right foot reference for visual debugging when using Animator IK")]
+        public Transform RightFootRef;
+        [Tooltip("Right knee hint")]
+        public Transform RightFootHint;
+        [Range(0, 1)]
+        public float RightFootWeightScale = 1f;
+        public bool UseRtFootRigOffsetPos = false;
+        public bool UseRtFootRigOffsetRot = false;
+
+        // left
+        public bool UseLeftFootIK = false;
+        [Tooltip("Left foot target")]
+        public Transform LeftFootTarget;
+        [Tooltip("Left foot reference for visual debugging when using Animator IK")]
+        public Transform LeftFootRef;
+        [Tooltip("Left knee hint")]
+        public Transform LeftFootHint;
+        [Range(0, 1)]
+        public float LeftFootWeightScale = 1f;
+        public bool UseLftFootRigOffsetPos = false;
+        public bool UseLftFootRigOffsetRot = false;
+
         //head
         [Header("Head IK Parameters")]
         [Tooltip("The item to look at")]
@@ -89,10 +121,14 @@
         //
         public TwoBoneIKConstraint RightArmConstraint;
         public TwoBoneIKConstraint LeftArmConstraint;
+        public TwoBoneIKConstraint RightLegConstraint;
+        public TwoBoneIKConstraint LeftLegConstraint;
         #region Gizmo Parameters
         public bool ShowHeadIKGizmo = true;
         public bool ShowRightHandGizmo = true;
         public bool ShowLeftHandGizmo = true;
+        public bool ShowRightFootGizmo = true;
+        public bool ShowLeftFootGizmo = true;
         public bool ShowHeadLargeConeGizmo = true;
         public bool ShowInteriorConeGizmo = true;
         private Mesh coneMesh;
@@ -101,6 +137,8 @@
         public Color InteriorConeColor = new Color(1f, 1f, .2f,0.3f);
         public Color RightHandTargetColor = new Color(1f, 0f, 0f, .25f);
         public Color LeftHandTargetColor;
+        public Color RightFootTargetColor = new Color(0.2f, 0.8f, 1f, 0.5f);
+        public Color LeftFootTargetColor = new Color(0.2f, 1f, 0.5f, 0.5f);
         public Color HeadTargetColor = Color.aliceBlue;
         public int ConeSegments = 16;
         [Header("Body Aim Gizmo Colors")]
@@ -116,6 +154,10 @@
         protected int _lastConeSegments;
         protected Vector3 leftHandPos;
         protected Vector3 rightHandPos;
+        protected Vector3 leftFootPos;
+        protected Vector3 rightFootPos;
+        protected float _leftFootWeightSmoothed;
+        protected float _rightFootWeightSmoothed;
         [SerializeField] private float RootTurnSpeedDeg = 180f;
         //[SerializeField] private float RootTurnOnAngle = 75f;   // turn ON when beyond this
         //[SerializeField] private float RootTurnOffAngle = 55f;  // turn OFF when below this
@@ -140,19 +182,31 @@
                 {
                     EnsureHandSetupRigging();
                 }
+                if (UseFootIK)
+                {
+                    EnsureFootSetupRigging();
+                }
                 //head setup
                 if (UseHeadIK)
                 {
                     EnsureDistributedHeadRigging();
                 }
                 //debugging?
-                if (UseLeftHandIK && ShowLeftHandGizmo)
+                if (UseHandIK && UseLeftHandIK && ShowLeftHandGizmo && IsValidLimbSetup(LeftArmConstraint, LeftHandTarget))
                 {
-                    DebugArmReach(LeftArmConstraint.data.root, LeftArmConstraint.data.mid, LeftArmConstraint.data.tip, LeftHandTarget);
+                    DebugLimbReach(LeftArmConstraint.data.root, LeftArmConstraint.data.mid, LeftArmConstraint.data.tip, LeftHandTarget);
                 }
-                if (UseRightHandIK && ShowRightHandGizmo)
+                if (UseHandIK && UseRightHandIK && ShowRightHandGizmo && IsValidLimbSetup(RightArmConstraint, RightHandTarget))
                 {
-                    DebugArmReach(RightArmConstraint.data.root, RightArmConstraint.data.mid, RightArmConstraint.data.tip, RightHandTarget);
+                    DebugLimbReach(RightArmConstraint.data.root, RightArmConstraint.data.mid, RightArmConstraint.data.tip, RightHandTarget);
+                }
+                if (UseFootIK && UseLeftFootIK && ShowLeftFootGizmo && IsValidLimbSetup(LeftLegConstraint, LeftFootTarget))
+                {
+                    DebugLimbReach(LeftLegConstraint.data.root, LeftLegConstraint.data.mid, LeftLegConstraint.data.tip, LeftFootTarget);
+                }
+                if (UseFootIK && UseRightFootIK && ShowRightFootGizmo && IsValidLimbSetup(RightLegConstraint, RightFootTarget))
+                {
+                    DebugLimbReach(RightLegConstraint.data.root, RightLegConstraint.data.mid, RightLegConstraint.data.tip, RightFootTarget);
                 }
             }
         }
@@ -182,6 +236,10 @@
         {
             if (!IKActive || IKProvider != HeadIKProvider.AnimationRigging)
             {
+                ClearLimbConstraintWeights(RightArmConstraint);
+                ClearLimbConstraintWeights(LeftArmConstraint);
+                ClearLimbConstraintWeights(RightLegConstraint);
+                ClearLimbConstraintWeights(LeftLegConstraint);
                 return;
             }
             if (UseHeadIK && HeadAimConstraint != null)
@@ -204,31 +262,54 @@
                 ApplyDistributedHeadIK(_headWeightSmoothed);
                 
             }
-            if(UseRightHandIK && RightArmConstraint != null)
+            if(UseHandIK && UseRightHandIK && IsValidLimbSetup(RightArmConstraint, RightHandTarget))
             {
-                //new stuff
                 rightHandPos = RightArmConstraint.data.tip.position;
                 UpdateArmIK(RightArmConstraint, RightHandTarget,RightHandHint,RightHandWeightScale,true);
             }
-            if(UseLeftHandIK && LeftArmConstraint != null)
+            else
+            {
+                ClearLimbConstraintWeights(RightArmConstraint);
+            }
+            if(UseHandIK && UseLeftHandIK && IsValidLimbSetup(LeftArmConstraint, LeftHandTarget))
             {
                 leftHandPos = LeftArmConstraint.data.tip.position;
                 UpdateArmIK(LeftArmConstraint, LeftHandTarget,LeftHandHint,LeftHandWeightScale,false);
+            }
+            else
+            {
+                ClearLimbConstraintWeights(LeftArmConstraint);
+            }
+            if (UseFootIK && UseRightFootIK && IsValidLimbSetup(RightLegConstraint, RightFootTarget))
+            {
+                rightFootPos = RightLegConstraint.data.tip.position;
+                UpdateLegIK(RightLegConstraint, RightFootTarget, RightFootHint, RightFootWeightScale, true);
+            }
+            else
+            {
+                ClearLimbConstraintWeights(RightLegConstraint);
+            }
+            if (UseFootIK && UseLeftFootIK && IsValidLimbSetup(LeftLegConstraint, LeftFootTarget))
+            {
+                leftFootPos = LeftLegConstraint.data.tip.position;
+                UpdateLegIK(LeftLegConstraint, LeftFootTarget, LeftFootHint, LeftFootWeightScale, false);
+            }
+            else
+            {
+                ClearLimbConstraintWeights(LeftLegConstraint);
             }
         }
 
         protected virtual void OnAnimatorIK(int layerIndex)
         {
-            if (!IKActive || IKAnimator == null || TrackingLookAtPosition == null || RelativePivotPos == null)
+            if (!IKActive || IKAnimator == null || IKProvider != HeadIKProvider.AnimatorIK)
                 return;
 
-            //Debug.Log($"Animator Index{layerIndex}");
             if (layerIndex != AnimatorLayer) return;
-            if (UseHeadIK && IKProvider==HeadIKProvider.AnimatorIK)
+            if (UseHeadIK && TrackingLookAtPosition != null && RelativePivotPos != null)
             {
                 ApplyHeadIKLook(layerIndex);
             }
-            //not using handIK if we rig the head right now (will fix this soon)
             if (UseHandIK)
             {
                 if (UseRightHandIK && RightHandTarget!=null)
@@ -242,6 +323,32 @@
                     leftHandPos = IKAnimator.GetIKPosition(AvatarIKGoal.LeftHand);
                     CheckHandIK(layerIndex, AvatarIKGoal.LeftHand, LeftHandTarget, LeftHandHint, LeftHandWeightScale);
                 }
+            }
+            if (UseFootIK)
+            {
+                if (UseRightFootIK && RightFootTarget != null)
+                {
+                    rightFootPos = IKAnimator.GetIKPosition(AvatarIKGoal.RightFoot);
+                    CheckFootIK(AvatarIKGoal.RightFoot, AvatarIKHint.RightKnee, RightFootTarget, RightFootHint, RightFootWeightScale);
+                }
+                else
+                {
+                    ClearAnimatorLimbWeights(AvatarIKGoal.RightFoot, AvatarIKHint.RightKnee);
+                }
+                if (UseLeftFootIK && LeftFootTarget != null)
+                {
+                    leftFootPos = IKAnimator.GetIKPosition(AvatarIKGoal.LeftFoot);
+                    CheckFootIK(AvatarIKGoal.LeftFoot, AvatarIKHint.LeftKnee, LeftFootTarget, LeftFootHint, LeftFootWeightScale);
+                }
+                else
+                {
+                    ClearAnimatorLimbWeights(AvatarIKGoal.LeftFoot, AvatarIKHint.LeftKnee);
+                }
+            }
+            else
+            {
+                ClearAnimatorLimbWeights(AvatarIKGoal.RightFoot, AvatarIKHint.RightKnee);
+                ClearAnimatorLimbWeights(AvatarIKGoal.LeftFoot, AvatarIKHint.LeftKnee);
             }
         }
         protected virtual void ApplyDistributedHeadIK(float headBaseWeight)
@@ -355,11 +462,46 @@
                 }
             }
         }
-        void DebugArmReach(Transform shoulder, Transform elbow, Transform wrist, Transform target)
+        protected virtual void CheckFootIK(AvatarIKGoal goal, AvatarIKHint hintGoal, Transform target, Transform hint, float weightScale)
         {
-            float l1 = Vector3.Distance(shoulder.position, elbow.position);
-            float l2 = Vector3.Distance(elbow.position, wrist.position);
-            float d = Vector3.Distance(shoulder.position, target.position);
+            float footDistance = Vector3.Distance(IKAnimator.GetIKPosition(goal), target.position);
+            float targetWeight = 0f;
+
+            if (footDistance <= FootReachProximityMax)
+            {
+                float normalizedFootWeight = 1f - Mathf.InverseLerp(0f, FootReachProximityMax, footDistance);
+                targetWeight = Mathf.Clamp01(IKScaleWeight * weightScale) * normalizedFootWeight;
+            }
+
+            float alpha = 1f - Mathf.Exp(-FootIKSpeed * Time.deltaTime);
+            float finalWeight = Mathf.Lerp(IKAnimator.GetIKPositionWeight(goal), targetWeight, alpha);
+
+            IKAnimator.SetIKPositionWeight(goal, finalWeight);
+            IKAnimator.SetIKRotationWeight(goal, finalWeight);
+            IKAnimator.SetIKPosition(goal, target.position);
+            IKAnimator.SetIKRotation(goal, target.rotation);
+
+            if (hint != null)
+            {
+                IKAnimator.SetIKHintPositionWeight(hintGoal, finalWeight);
+                IKAnimator.SetIKHintPosition(hintGoal, hint.position);
+            }
+            else
+            {
+                IKAnimator.SetIKHintPositionWeight(hintGoal, 0f);
+            }
+        }
+        protected void ClearAnimatorLimbWeights(AvatarIKGoal goal, AvatarIKHint hintGoal)
+        {
+            IKAnimator.SetIKPositionWeight(goal, 0f);
+            IKAnimator.SetIKRotationWeight(goal, 0f);
+            IKAnimator.SetIKHintPositionWeight(hintGoal, 0f);
+        }
+        void DebugLimbReach(Transform root, Transform mid, Transform tip, Transform target)
+        {
+            float l1 = Vector3.Distance(root.position, mid.position);
+            float l2 = Vector3.Distance(mid.position, tip.position);
+            float d = Vector3.Distance(root.position, target.position);
             float dMin = Mathf.Abs(l1 - l2);
             float dMax = l1 + l2;
             bool reachable = d >= dMin && d <= dMax;
@@ -425,6 +567,42 @@
 
             // overall constraint weight (keep 1.0; let pos/rot weights do the gating)
             constraint.weight = 1f;
+        }
+        protected virtual void UpdateLegIK(TwoBoneIKConstraint constraint, Transform target, Transform hint, float externalWeight, bool rightFoot)
+        {
+            var data = constraint.data;
+            float reachFactor = ComputeReachFactor(data.root, data.mid, data.tip, target);
+            float targetWeight = Mathf.Clamp01(IKScaleWeight * externalWeight) * reachFactor;
+            float alpha = 1f - Mathf.Exp(-FootIKSpeed * Time.deltaTime);
+
+            if (rightFoot)
+            {
+                _rightFootWeightSmoothed = Mathf.Lerp(_rightFootWeightSmoothed, targetWeight, alpha);
+                targetWeight = _rightFootWeightSmoothed;
+            }
+            else
+            {
+                _leftFootWeightSmoothed = Mathf.Lerp(_leftFootWeightSmoothed, targetWeight, alpha);
+                targetWeight = _leftFootWeightSmoothed;
+            }
+
+            data.targetPositionWeight = targetWeight;
+            data.targetRotationWeight = targetWeight;
+            data.hintWeight = hint != null ? targetWeight : 0f;
+            constraint.data = data;
+            constraint.weight = 1f;
+        }
+        protected static float ComputeReachFactor(Transform root, Transform mid, Transform tip, Transform target, float reachPadMeters = 0.05f)
+        {
+            float firstBoneLength = Vector3.Distance(root.position, mid.position);
+            float secondBoneLength = Vector3.Distance(mid.position, tip.position);
+            float targetDistance = Vector3.Distance(root.position, target.position);
+            float minimumReach = Mathf.Abs(firstBoneLength - secondBoneLength);
+            float maximumReach = firstBoneLength + secondBoneLength;
+
+            float near = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(minimumReach - reachPadMeters, minimumReach, targetDistance));
+            float far = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(maximumReach, maximumReach + reachPadMeters, targetDistance));
+            return Mathf.Clamp01(near * far);
         }
         protected float ComputeHandWeight(Transform shoulder, Transform elbow, Transform wrist, Transform target,bool useAnimatorIK = false, float externalGate = 1f,float reachPadMeters = 0.05f, float ikSpeed = 12f)
         {
@@ -563,31 +741,64 @@
         }
         protected virtual void EnsureHandSetupRigging()
         {
-            if (RightArmConstraint != null || RightHandTarget != null)
+            if (UseRightHandIK && IsValidLimbSetup(RightArmConstraint, RightHandTarget))
             {
-                var rightHandData = RightArmConstraint.data;
-                // align
-                rightHandData.target = RightHandTarget;
-                rightHandData.hint = RightHandHint;
-                rightHandData.maintainTargetPositionOffset = UseRtRigOffsetPos;
-                rightHandData.maintainTargetRotationOffset = UseRtRigOffsetRot;
+                ConfigureLimbConstraint(RightArmConstraint, RightHandTarget, RightHandHint, UseRtRigOffsetPos, UseRtRigOffsetRot);
                 rightHandPos = RightArmConstraint.data.tip.position;
-                RightArmConstraint.data = rightHandData;
             }
-            
-            if (LeftArmConstraint != null || LeftHandTarget != null)
+
+            if (UseLeftHandIK && IsValidLimbSetup(LeftArmConstraint, LeftHandTarget))
             {
-                var leftHandData = LeftArmConstraint.data;
-                // align
-                leftHandData.target = LeftHandTarget;
-                leftHandData.hint = LeftHandHint;
-                leftHandData.maintainTargetPositionOffset = UseLftRigOffsetPos;
-                leftHandData.maintainTargetRotationOffset = UseLftRigOffsetRot;
+                ConfigureLimbConstraint(LeftArmConstraint, LeftHandTarget, LeftHandHint, UseLftRigOffsetPos, UseLftRigOffsetRot);
                 leftHandPos = LeftArmConstraint.data.tip.position;
-                LeftArmConstraint.data = leftHandData;
             }
         }
-        
+        protected virtual void EnsureFootSetupRigging()
+        {
+            if (UseRightFootIK && IsValidLimbSetup(RightLegConstraint, RightFootTarget))
+            {
+                ConfigureLimbConstraint(RightLegConstraint, RightFootTarget, RightFootHint, UseRtFootRigOffsetPos, UseRtFootRigOffsetRot);
+                rightFootPos = RightLegConstraint.data.tip.position;
+            }
+
+            if (UseLeftFootIK && IsValidLimbSetup(LeftLegConstraint, LeftFootTarget))
+            {
+                ConfigureLimbConstraint(LeftLegConstraint, LeftFootTarget, LeftFootHint, UseLftFootRigOffsetPos, UseLftFootRigOffsetRot);
+                leftFootPos = LeftLegConstraint.data.tip.position;
+            }
+        }
+        protected void ConfigureLimbConstraint(TwoBoneIKConstraint constraint, Transform target, Transform hint, bool maintainPositionOffset, bool maintainRotationOffset)
+        {
+            var data = constraint.data;
+            data.target = target;
+            data.hint = hint;
+            data.maintainTargetPositionOffset = maintainPositionOffset;
+            data.maintainTargetRotationOffset = maintainRotationOffset;
+            constraint.data = data;
+        }
+        protected bool IsValidLimbSetup(TwoBoneIKConstraint constraint, Transform target)
+        {
+            if (constraint == null || target == null)
+                return false;
+
+            var data = constraint.data;
+            return data.root != null && data.mid != null && data.tip != null;
+        }
+        protected void ClearLimbConstraintWeights(TwoBoneIKConstraint constraint)
+        {
+            if (constraint == null)
+                return;
+
+            var data = constraint.data;
+            if (data.targetPositionWeight == 0f && data.targetRotationWeight == 0f && data.hintWeight == 0f)
+                return;
+
+            data.targetPositionWeight = 0f;
+            data.targetRotationWeight = 0f;
+            data.hintWeight = 0f;
+            constraint.data = data;
+        }
+
         protected bool IsTargetWithinHeadBounds(out float absYaw)
         {
             absYaw = 0f;
@@ -721,6 +932,42 @@
                     Gizmos.DrawLine(leftHandRef, LeftHandTarget.position);
                 }
             }
+            if (UseFootIK && UseRightFootIK && ShowRightFootGizmo && RightFootTarget != null)
+            {
+                Vector3 rightFootReference = transform.position;
+                if (IKProvider == HeadIKProvider.AnimationRigging && RightLegConstraint != null && RightLegConstraint.data.tip != null)
+                {
+                    rightFootReference = RightLegConstraint.data.tip.position;
+                }
+                if (IKProvider == HeadIKProvider.AnimatorIK && RightFootRef != null)
+                {
+                    rightFootReference = RightFootRef.position;
+                }
+
+                DrawLimbTargetGizmo(rightFootReference, rightFootPos, RightFootTarget, RightFootTargetColor);
+            }
+            if (UseFootIK && UseLeftFootIK && ShowLeftFootGizmo && LeftFootTarget != null)
+            {
+                Vector3 leftFootReference = transform.position;
+                if (IKProvider == HeadIKProvider.AnimationRigging && LeftLegConstraint != null && LeftLegConstraint.data.tip != null)
+                {
+                    leftFootReference = LeftLegConstraint.data.tip.position;
+                }
+                if (IKProvider == HeadIKProvider.AnimatorIK && LeftFootRef != null)
+                {
+                    leftFootReference = LeftFootRef.position;
+                }
+
+                DrawLimbTargetGizmo(leftFootReference, leftFootPos, LeftFootTarget, LeftFootTargetColor);
+            }
+        }
+        protected void DrawLimbTargetGizmo(Vector3 limbReference, Vector3 limbPosition, Transform target, Color reachableColor)
+        {
+            float distance = Vector3.Distance(limbPosition, target.position);
+            float radius = Mathf.Clamp(distance, .05f, .25f);
+            Gizmos.color = distance <= FootReachProximityMax ? reachableColor : HeadTargetColor;
+            Gizmos.DrawWireSphere(target.position, radius);
+            Gizmos.DrawLine(limbReference, target.position);
         }
         protected void RegenerateConeMesh()
         {

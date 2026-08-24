@@ -12,7 +12,7 @@ Timeline dependencies.
 
 - `FPAnimationInjector`: Playables-based runtime animation clip injection.
 - `IAnimInjection` and `FPAnimationData`: shared API/data for animation injection calls.
-- `FPIKManager`: head and hand IK support using Animator IK or Unity Animation Rigging constraints.
+- `FPIKManager`: head, hand, and foot IK support using Animator IK or Unity Animation Rigging constraints.
 - `FPSplineFollower`: moves a target along a `SplineContainer`.
 - `FPSplineFollowTrack` and `FPSplineFollowClip`: Timeline track/clip support for spline movement.
 - `FPSplineCommandMarker` and `FPSplineFollowerReceiver`: Timeline marker commands for pause, resume, speed, warp, and spline swaps.
@@ -87,7 +87,8 @@ Feature areas:
 - Head look-at tracking.
 - Distributed body/head aim using spine, chest, neck, and head `MultiAimConstraint` references.
 - Left and right hand IK.
-- Two-bone hand constraints for rigging-based setups.
+- Left and right foot IK, including knee hints and independent foot weights.
+- Two-bone arm and leg constraints for rigging-based setups.
 - Reach, angular, distance, and lateral weighting.
 - Scene gizmos for head cones, hand targets, and body aim weights.
 
@@ -99,10 +100,28 @@ Common setup:
 4. Choose `IKProvider`.
 5. Assign `TrackingLookAtPosition` and `RelativePivotPos` for head IK.
 6. Assign hand targets/hints and constraints when using hand IK.
-7. Use the custom inspector to reveal only the relevant sections.
+7. Assign foot targets/knee hints and constraints when using foot IK.
+8. Use the custom inspector to reveal only the relevant sections.
 
 For Animation Rigging mode, make sure your character has the relevant rig and
 constraint components already set up in the scene.
+
+Foot rigging setup:
+
+1. Add one `Two Bone IK Constraint` for each leg under the character's `Rig`.
+2. Set each constraint's Root/Mid/Tip to upper leg/lower leg/foot.
+3. Create and assign a target and knee-hint transform on each constraint. For bicycle animation,
+   parent each target to its matching pedal so it follows the crank, while keeping
+   each knee hint in a stable forward-facing location relative to the rider or bicycle.
+4. Enable `Use Foot IK`, then enable the required right and left feet.
+5. Assign those same targets, knee hints, and leg constraints in `FPIKManager`.
+6. Start with each foot weight at `1`, then tune `Foot IK Speed`, target orientation,
+   and offset options for the animation blend you want. Animator IK setups can also
+   tune `Foot Reach Proximity Max`.
+
+The target transform controls both foot position and rotation. Use the rig offset
+toggles when an authored foot-to-pedal pose should be retained instead of matching
+the target transform exactly.
 
 ### Spline Movement
 

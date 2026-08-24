@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Unreleased Added
+
+- `FPIKManager` and `FPIKManagerEditor` now support independently configurable
+  left and right foot IK through Animator IK or Animation Rigging two-bone leg constraints.
+- Added foot targets, knee hints, per-foot weights, rig offset controls, and foot gizmos.
+- Documented bicycle pedal target and leg rig setup.
+
 ## [0.5.0] - 2026-07-07
 
 ### 0.5.0 Added

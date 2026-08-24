@@ -1,0 +1,21 @@
+{
+    "name": "com.fuzzphyte.utility.animation.tests.editor",
+    "rootNamespace": "FuzzPhyte.Utility.Animation.Tests.Editor",
+    "references": [
+        "com.fuzzphyte.utility.animation"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}

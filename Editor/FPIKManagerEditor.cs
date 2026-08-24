@@ -18,6 +18,7 @@ namespace FuzzPhyte.Utility.Animation.Editor
     {
         private SerializedProperty ikActive,useIkbooleanGate;
         private SerializedProperty ikAnimator;
+        private SerializedProperty ikScaleWeight, animatorLayer;
         private SerializedProperty hipRelativeForward;
         private SerializedProperty gizmoActive;
         private SerializedProperty headIKMode;
@@ -30,6 +31,16 @@ namespace FuzzPhyte.Utility.Animation.Editor
         private SerializedProperty leftHandTarget, leftHandHint, leftHandWeightScale, leftHandMechRef;
         private SerializedProperty handIKSpeed, reachProximityMax;
         private SerializedProperty rightArmConstraint, leftArmConstraint;
+
+        // Foot IK properties
+        private SerializedProperty useFootIK, footIKSpeed, footReachProximityMax;
+        private SerializedProperty useRightFootIK;
+        private SerializedProperty rightFootTarget, rightFootHint, rightFootWeightScale, rightFootMechRef;
+        private SerializedProperty useLeftFootIK;
+        private SerializedProperty leftFootTarget, leftFootHint, leftFootWeightScale, leftFootMechRef;
+        private SerializedProperty rightLegConstraint, leftLegConstraint;
+        private SerializedProperty footRTOffsetPOS, footRTOffsetROT, footLFTOffsetPOS, footLFTOffsetROT;
+        private SerializedProperty showRightFootGizmo, showLeftFootGizmo;
 
         // Head IK properties
         private SerializedProperty useHeadIK;
@@ -50,6 +61,8 @@ namespace FuzzPhyte.Utility.Animation.Editor
             //useNewIkHeadFunction = serializedObject.FindProperty("UseNewIKHeadFunction");
             //useIkbooleanGate = serializedObject.FindProperty("IKBooleanGate");
             ikAnimator = serializedObject.FindProperty("IKAnimator");
+            ikScaleWeight = serializedObject.FindProperty("IKScaleWeight");
+            animatorLayer = serializedObject.FindProperty("AnimatorLayer");
             hipRelativeForward = serializedObject.FindProperty("HipRelativeForward");
             gizmoActive = serializedObject.FindProperty("ShowHeadIKGizmo");
             showLargeConeGizmo = serializedObject.FindProperty("ShowHeadLargeConeGizmo");
@@ -78,6 +91,29 @@ namespace FuzzPhyte.Utility.Animation.Editor
             leftHandTarget = serializedObject.FindProperty("LeftHandTarget");
             leftHandHint = serializedObject.FindProperty("LeftHandHint");
             leftHandWeightScale = serializedObject.FindProperty("LeftHandWeightScale");
+
+            // Foot IK
+            useFootIK = serializedObject.FindProperty("UseFootIK");
+            footIKSpeed = serializedObject.FindProperty("FootIKSpeed");
+            footReachProximityMax = serializedObject.FindProperty("FootReachProximityMax");
+            useRightFootIK = serializedObject.FindProperty("UseRightFootIK");
+            rightFootTarget = serializedObject.FindProperty("RightFootTarget");
+            rightFootMechRef = serializedObject.FindProperty("RightFootRef");
+            rightFootHint = serializedObject.FindProperty("RightFootHint");
+            rightFootWeightScale = serializedObject.FindProperty("RightFootWeightScale");
+            footRTOffsetPOS = serializedObject.FindProperty("UseRtFootRigOffsetPos");
+            footRTOffsetROT = serializedObject.FindProperty("UseRtFootRigOffsetRot");
+            useLeftFootIK = serializedObject.FindProperty("UseLeftFootIK");
+            leftFootTarget = serializedObject.FindProperty("LeftFootTarget");
+            leftFootMechRef = serializedObject.FindProperty("LeftFootRef");
+            leftFootHint = serializedObject.FindProperty("LeftFootHint");
+            leftFootWeightScale = serializedObject.FindProperty("LeftFootWeightScale");
+            footLFTOffsetPOS = serializedObject.FindProperty("UseLftFootRigOffsetPos");
+            footLFTOffsetROT = serializedObject.FindProperty("UseLftFootRigOffsetRot");
+            rightLegConstraint = serializedObject.FindProperty("RightLegConstraint");
+            leftLegConstraint = serializedObject.FindProperty("LeftLegConstraint");
+            showRightFootGizmo = serializedObject.FindProperty("ShowRightFootGizmo");
+            showLeftFootGizmo = serializedObject.FindProperty("ShowLeftFootGizmo");
 
             // Head IK
             useHeadIK = serializedObject.FindProperty("UseHeadIK");
@@ -115,6 +151,11 @@ namespace FuzzPhyte.Utility.Animation.Editor
                 EditorGUILayout.PropertyField(ikAnimator);
                 EditorGUILayout.PropertyField(hipRelativeForward);
                 EditorGUILayout.PropertyField(headIKMode);
+                EditorGUILayout.PropertyField(ikScaleWeight);
+                if ((HeadIKProvider)headIKMode.enumValueIndex == HeadIKProvider.AnimatorIK)
+                {
+                    EditorGUILayout.PropertyField(animatorLayer);
+                }
                 FP_Utility_Editor.DrawUILine(FP_Utility_Editor.OkayColor);
                 // Hand IK
                 
@@ -171,6 +212,78 @@ namespace FuzzPhyte.Utility.Animation.Editor
                         else
                         {
                             EditorGUILayout.PropertyField(leftHandMechRef);
+                        }
+                    }
+                    else
+                    {
+                        FP_Utility_Editor.DrawUILine(FP_Utility_Editor.WarningColor);
+                    }
+                    FP_Utility_Editor.DrawUILine(FP_Utility_Editor.OkayColor);
+                }
+                else
+                {
+                    var rect = EditorGUILayout.BeginHorizontal();
+                    Rect responsiveRect = new Rect(rect.x, rect.y - dynamicSingleLineHeight, inspectorWidth, dynamicSingleLineHeight);
+                    FP_Utility_Editor.DrawUIBox(responsiveRect, 0, FP_Utility_Editor.WarningColor, 0, -25);
+                    EditorGUILayout.EndHorizontal();
+                }
+
+                // Foot IK
+                EditorGUILayout.Space();
+                EditorGUILayout.PropertyField(useFootIK);
+                EditorGUILayout.LabelField("Foot IK Settings", EditorStyles.boldLabel);
+
+                if (useFootIK.boolValue)
+                {
+                    EditorGUILayout.PropertyField(footIKSpeed);
+                    if ((HeadIKProvider)headIKMode.enumValueIndex == HeadIKProvider.AnimatorIK)
+                    {
+                        EditorGUILayout.PropertyField(footReachProximityMax);
+                    }
+                    EditorGUILayout.Space();
+
+                    EditorGUILayout.LabelField("RIGHT", EditorStyles.boldLabel);
+                    EditorGUILayout.PropertyField(useRightFootIK);
+                    if (useRightFootIK.boolValue)
+                    {
+                        EditorGUILayout.PropertyField(showRightFootGizmo);
+                        EditorGUILayout.PropertyField(rightFootTarget);
+                        EditorGUILayout.PropertyField(rightFootHint);
+                        EditorGUILayout.PropertyField(rightFootWeightScale);
+                        if ((HeadIKProvider)headIKMode.enumValueIndex == HeadIKProvider.AnimationRigging)
+                        {
+                            EditorGUILayout.PropertyField(rightLegConstraint);
+                            EditorGUILayout.PropertyField(footRTOffsetPOS);
+                            EditorGUILayout.PropertyField(footRTOffsetROT);
+                        }
+                        else
+                        {
+                            EditorGUILayout.PropertyField(rightFootMechRef);
+                        }
+                    }
+                    else
+                    {
+                        FP_Utility_Editor.DrawUILine(FP_Utility_Editor.WarningColor);
+                    }
+
+                    EditorGUILayout.Space();
+                    EditorGUILayout.LabelField("LEFT", EditorStyles.boldLabel);
+                    EditorGUILayout.PropertyField(useLeftFootIK);
+                    if (useLeftFootIK.boolValue)
+                    {
+                        EditorGUILayout.PropertyField(showLeftFootGizmo);
+                        EditorGUILayout.PropertyField(leftFootTarget);
+                        EditorGUILayout.PropertyField(leftFootHint);
+                        EditorGUILayout.PropertyField(leftFootWeightScale);
+                        if ((HeadIKProvider)headIKMode.enumValueIndex == HeadIKProvider.AnimationRigging)
+                        {
+                            EditorGUILayout.PropertyField(leftLegConstraint);
+                            EditorGUILayout.PropertyField(footLFTOffsetPOS);
+                            EditorGUILayout.PropertyField(footLFTOffsetROT);
+                        }
+                        else
+                        {
+                            EditorGUILayout.PropertyField(leftFootMechRef);
                         }
                     }
                     else
