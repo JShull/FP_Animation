@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace FuzzPhyte.Utility.Animation
 {
+    [System.Serializable]
     public struct FPAnimationData
     {
         public AnimationClip Clip;
