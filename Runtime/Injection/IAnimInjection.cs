@@ -17,10 +17,14 @@ namespace FuzzPhyte.Utility.Animation
         public float AnimationSpeed;
         [Tooltip("true")]
         public bool BackToOriginal;
+        [Tooltip("More Than One Time?")]
+        public bool OverrideClip;
+        [Tooltip("Override Clip Length")]
+        public float OverrideClipLength;
     }
     public interface IAnimInjection
     {
-        public void PlayClip(AnimationClip clip,float fadeIn = -1f,float fadeOut = -1f,float targetWeight = -1f,AvatarMask mask = null,bool additive = false,float speed = 1f,bool backToOriginal=true);
+        public void PlayClip(AnimationClip clip,float fadeIn = -1f,float fadeOut = -1f,float targetWeight = -1f,AvatarMask mask = null,bool additive = false,float speed = 1f,bool backToOriginal=true,bool overrideClipLength=false, float clipLength=1f);
         public void PlayClip(FPAnimationData data);
 
         public void StopActiveInjection(float fadeOut = 0.1f);

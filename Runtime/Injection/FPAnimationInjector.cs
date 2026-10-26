@@ -65,7 +65,7 @@ namespace FuzzPhyte.Utility.Animation
         #region IAnimInjection Interface
         public void PlayClip(FPAnimationData data)
         {
-            PlayClip(data.Clip, data.FadeIn, data.FadeOut, data.TargetWeight, data.Mask, data.Additive, data.AnimationSpeed, data.BackToOriginal);
+            PlayClip(data.Clip, data.FadeIn, data.FadeOut, data.TargetWeight, data.Mask, data.Additive, data.AnimationSpeed, data.BackToOriginal,data.OverrideClip,data.OverrideClipLength);
         }
         /// <summary>
         /// Inject an animation clip into the current animator
@@ -85,12 +85,14 @@ namespace FuzzPhyte.Utility.Animation
                      AvatarMask mask = null,
                      bool additive = false,
                      float speed = 1f,
-                     bool backToOriginal=true)
+                     bool backToOriginal=true,
+                     bool overrideClipLength = false, 
+                     float clipLength = 1f)
         {
             InitializeGraphIfNeeded();
             if (!clip) { Debug.LogWarning("Null clip"); return; }
             // Start a handoff coroutine
-            StartCoroutine(PlayClipHandoffRoutine(clip, fadeIn, fadeOut, targetWeight, mask, additive, speed,backToOriginal));
+            StartCoroutine(PlayClipHandoffRoutine(clip, fadeIn, fadeOut, targetWeight, mask, additive, speed,backToOriginal,overrideClipLength,clipLength));
         }
         
 
@@ -110,7 +112,7 @@ namespace FuzzPhyte.Utility.Animation
         #region IEnumerators for State/Flow
         protected IEnumerator PlayClipHandoffRoutine(AnimationClip clip,
                                     float fadeIn, float fadeOut, float targetWeight,
-                                    AvatarMask mask, bool additive, float speed,bool BackToOriginal=true)
+                                    AvatarMask mask, bool additive, float speed,bool BackToOriginal=true,bool moreThanOneLoop=false,float clipTime=1f)
         {
             if (clip == null || !_graph.IsValid())
             {
@@ -131,9 +133,9 @@ namespace FuzzPhyte.Utility.Animation
             }
 
             // Now we own the injector; run the normal clip routine
-            activeRoutine = StartCoroutine(PlayClipRoutine(clip, fadeIn, fadeOut, targetWeight, mask, additive, speed,BackToOriginal));
+            activeRoutine = StartCoroutine(PlayClipRoutine(clip, fadeIn, fadeOut, targetWeight, mask, additive, speed,BackToOriginal,moreThanOneLoop,clipTime));
         }
-        protected IEnumerator PlayClipRoutine(AnimationClip clip, float fadeIn, float fadeOut, float targetWeight,AvatarMask mask, bool additive, float speed, bool returnOriginal)
+        protected IEnumerator PlayClipRoutine(AnimationClip clip, float fadeIn, float fadeOut, float targetWeight,AvatarMask mask, bool additive, float speed, bool returnOriginal, bool overrideClip=false,float overrideClipLength=1f)
         {
             float fin = (fadeIn >= 0f) ? fadeIn : defaultFadeIn;
             float fout = (fadeOut >= 0f) ? fadeOut : defaultFadeOut;
@@ -151,8 +153,13 @@ namespace FuzzPhyte.Utility.Animation
             // NEW: configure duration/loop behavior depending on returnOriginal
             if (returnOriginal)
             {
+                
                 // play once, then hand control back to base
                 float duration = clip.length / Mathf.Max(0.0001f, Mathf.Abs(speed));
+                if (overrideClip)
+                {
+                    duration = overrideClipLength / Mathf.Max(0.0001f, Mathf.Abs(speed));
+                }
                 clipPlayable.SetDuration(duration);
                 //clipPlayable.SetLoopTime(false); // play through once
             }
