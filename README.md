@@ -239,7 +239,7 @@ when the Timeline switches away from the inspected director, closes, or enters P
 1. Add `FP Activation Event Receiver` to the GameObject that should receive the event.
 2. Configure the receiver's **On Activation Event** listeners in the Inspector.
 3. Add an `FP Activation Event Track` to the Timeline and bind it to the receiver.
-4. Add an `FP Activation Event` marker at each time the event should fire.
+4. Add an `FP Activation Event` marker at each time the event should fire. It appears as a yellow triangle.
 
 Each marker on the track invokes the same UnityEvent. Use a receiver and track for
 each distinct callback setup. Markers fire when playback reaches them in Play Mode,

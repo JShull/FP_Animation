@@ -17,8 +17,11 @@ namespace FuzzPhyte.Utility.Animation.Editor
     [CustomTimelineEditor(typeof(FPActivationMarker))]
     public class FPActivationMarkerDrawer:MarkerEditor
     {
-        public float PadSize = 0.025f;
-        public float PadScale = 0.75f;
+        private const float DefaultPadSize = 0.025f;
+        private const float DefaultPadScale = 0.75f;
+
+        public float PadSize = DefaultPadSize;
+        public float PadScale = DefaultPadScale;
         // --- Colors per command ---
         static Color ColorFor(FPActivationCommand cmd) => cmd switch
         {
@@ -65,39 +68,31 @@ namespace FuzzPhyte.Utility.Animation.Editor
             }
             return null;
         }
-        // Optional: draw a tiny label on top of the marker
         public override void DrawOverlay(IMarker marker, MarkerUIStates uiState, MarkerOverlayRegion region)
         {
-            if (marker is not FPActivationMarker m) return;
+            if (marker is FPActivationMarker activation)
+                DrawTriangle(region.markerRegion, ColorFor(activation.Command), PadSize, PadScale);
+        }
 
-            var r = region.markerRegion;
+        internal static void DrawTriangle(Rect region, Color color, float padSize = DefaultPadSize, float padScale = DefaultPadScale)
+        {
+            float height = Mathf.Max(6f, region.height - padSize * 2f);
+            float halfWidth = Mathf.Min(region.width - padSize * padScale, height * 1.8f) * padScale;
+            float centerX = region.center.x;
+            float topY = region.y + padSize;
 
-            // Optional: soften / neutralize the default rectangle background
-            EditorGUI.DrawRect(r, new Color(0f, 0f, 0f, 0f));
-
-            // ---- Triangle sizing ----
-            
-            float height = Mathf.Max(6f, r.height - PadSize * 2f);
-            float width = Mathf.Min(r.width - PadSize * PadScale, height * 1.8f); // WIDER than tall
-
-            float cx = r.x + r.width * 0.5f;
-            float topY = r.y + PadSize;
-            float botY = topY + height;
-
-            // ---- Downward-pointing triangle ----
-            Vector3 p0 = new Vector3(cx - width * PadScale, topY, 0f); // top-left
-            Vector3 p1 = new Vector3(cx + width * PadScale, topY, 0f); // top-right
-            Vector3 p2 = new Vector3(cx, botY, 0f);                // bottom tip
+            var left = new Vector3(centerX - halfWidth, topY, 0f);
+            var right = new Vector3(centerX + halfWidth, topY, 0f);
+            var tip = new Vector3(centerX, topY + height, 0f);
 
             Handles.BeginGUI();
-            Handles.color = ColorFor(m.Command);
-            Handles.DrawAAConvexPolygon(p0, p1, p2);
-
-            // Optional outline for contrast
-            Handles.color = new Color(0f, 0f, 0f, 0.35f);
-            Handles.DrawAAPolyLine(2f, p0, p1, p2, p0);
+            using (new Handles.DrawingScope(color))
+            {
+                Handles.DrawAAConvexPolygon(left, right, tip);
+                Handles.color = new Color(0f, 0f, 0f, 0.35f);
+                Handles.DrawAAPolyLine(2f, left, right, tip, left);
+            }
             Handles.EndGUI();
-
         }
 
         // helpers to keep GUI state sane
