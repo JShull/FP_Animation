@@ -2,7 +2,8 @@
     "name": "com.fuzzphyte.utility.animation.tests.editor",
     "rootNamespace": "FuzzPhyte.Utility.Animation.Tests.Editor",
     "references": [
-        "com.fuzzphyte.utility.animation"
+        "com.fuzzphyte.utility.animation",
+        "Unity.Timeline"
     ],
     "includePlatforms": [
         "Editor"

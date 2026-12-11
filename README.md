@@ -17,6 +17,7 @@ Timeline dependencies.
 - `FPSplineFollowTrack` and `FPSplineFollowClip`: Timeline track/clip support for spline movement.
 - `FPSplineCommandMarker` and `FPSplineFollowerReceiver`: Timeline marker commands for pause, resume, speed, warp, and spline swaps.
 - `FPActivationTrack`, `FPActivationMarker`, and `FPActivationReceiver`: marker-based GameObject activation/deactivation with editor scrub support.
+- `FPActivationEventTrack`, `FPActivationEvent`, and `FPActivationEventReceiver`: Timeline markers that invoke a scene object's UnityEvent during playback.
 - `FP_EnvironmentProfile`, `FP_EnvironmentSystem`, and `FP_EnvironmentBinder`: runtime environment profile application and blending.
 - `FP_SkyboxBlender`: runtime cubemap skybox blending helper.
 - Editor tooling for IK inspectors, Timeline marker visuals, and activation marker scrubbing.
@@ -228,6 +229,17 @@ use `SplineContainerIndex` on the marker.
 Unlike a simple play-only notification, the editor scrub driver can rebuild target
 activation deterministically while Timeline is evaluated or scrubbed. This is useful
 when authoring marker-heavy Timeline sequences.
+
+### Timeline Event Markers
+
+1. Add `FP Activation Event Receiver` to the GameObject that should receive the event.
+2. Configure the receiver's **On Activation Event** listeners in the Inspector.
+3. Add an `FP Activation Event Track` to the Timeline and bind it to the receiver.
+4. Add an `FP Activation Event` marker at each time the event should fire.
+
+Each marker on the track invokes the same UnityEvent. Use a receiver and track for
+each distinct callback setup. Markers fire when playback reaches them in Play Mode,
+including on subsequent loops. Timeline scrubbing and editor preview leave the event alone.
 
 ### Environment Profiles
 
