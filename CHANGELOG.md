@@ -7,15 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Unreleased Added
+## [0.6.0] - 2026-12-10
+
+### 0.6.0 Added
 
 - Added Timeline event markers and a GameObject receiver with an Inspector-configurable UnityEvent.
+- Added opt-in Play Mode notification logging for both activation receivers.
 - `FPIKManager` and `FPIKManagerEditor` now support independently configurable
   left and right foot IK through Animator IK or Animation Rigging two-bone leg constraints.
 - Added foot targets, knee hints, per-foot weights, rig offset controls, and foot gizmos.
 - Documented bicycle pedal target and leg rig setup.
 
-### Unreleased Fixed
+### 0.6.0 Changed
+
+- Displayed Timeline event markers as yellow triangles.
+
+### 0.6.0 Fixed
 
 - Delivered activation markers during runtime playback when the bound receiver's GameObject is inactive.
 - Restored GameObject activation state after leaving the inspected Timeline or entering Play Mode.
