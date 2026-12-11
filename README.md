@@ -241,6 +241,19 @@ Each marker on the track invokes the same UnityEvent. Use a receiver and track f
 each distinct callback setup. Markers fire when playback reaches them in Play Mode,
 including on subsequent loops. Timeline scrubbing and editor preview leave the event alone.
 
+### Diagnosing Activation During Play Mode
+
+Enable **Log Notifications** on the corresponding receiver and play across the marker.
+`FPActivationReceiver` reports the command, the resolved GameObject, and both `activeSelf`
+and `activeInHierarchy`. If `activeSelf` is true and `activeInHierarchy` is false, check
+the target's parents. With **Use Track Binding Target** enabled, the binding's GameObject
+is the target. To activate a different object, disable it and assign **Override Target**.
+
+`FPActivationEventReceiver` reports which binding it received and whether it invoked
+**On Activation Event**. Its listener count covers the slots configured in the Inspector.
+If you get no marker log, check that the track is unmuted and bound to the correct receiver
+and that the Playable Director is playing across the marker rather than only evaluating a time.
+
 ### Environment Profiles
 
 The environment system provides runtime rendering profile swaps and blends.

@@ -15,6 +15,9 @@ namespace FuzzPhyte.Utility.Animation.Timeline
 
         public bool DefaultActiveWhenNoMarker = false;
 
+        [SerializeField, Tooltip("Log activation marker handling to the Console during Play Mode.")]
+        private bool logNotifications;
+
 #if UNITY_EDITOR
         private static readonly Dictionary<GameObject, bool> PreviewActiveStates = new();
         private static bool restoringPreview;
@@ -107,38 +110,52 @@ namespace FuzzPhyte.Utility.Animation.Timeline
         /// <param name="context"></param>
         public void OnNotify(Playable origin, INotification notification, object context)
         {
-            
-            //var director = context as PlayableDirector ?? GetComponentInParent<PlayableDirector>();
-            if (notification is not FPActivationMarker marker) return;
+            if (notification is not FPActivationMarker marker)
+                return;
 
-            //var director = context as PlayableDirector;
-           
-            if (Director == null) return;
+            bool shouldLog = logNotifications && Application.isPlaying;
 
-            // Gate evaluate-time application (scrubbing/preview/paused).
-            // When the director isn't actively "Playing", treat as evaluation mode.
-            bool isPlaying = Director.state == PlayState.Playing;
-            // Gate evaluate-time application (scrubbing/preview/paused).
-            if (!isPlaying)
+            if (Director == null)
             {
-                if (!ApplyDuringEvaluate || !marker.ApplyDuringEvaluate)
-                {
-                    
-                    return;
-                }
-            }
-
-            
-
-            GameObject target = ResolveTarget(Director, marker);
-
-            if (target == null)
-            {
-                
+                if (shouldLog)
+                    LogNotification(marker, "Skipped because the receiver's Director is unassigned.");
                 return;
             }
 
+            if (Director.state != PlayState.Playing && (!ApplyDuringEvaluate || !marker.ApplyDuringEvaluate))
+            {
+                if (shouldLog)
+                {
+                    LogNotification(marker, $"Skipped while Director '{Director.name}' is {Director.state}. " +
+                        $"Apply During Evaluate is receiver={ApplyDuringEvaluate}, marker={marker.ApplyDuringEvaluate}.");
+                }
+                return;
+            }
+
+            GameObject target = ResolveTarget(Director, marker);
+            if (target == null)
+            {
+                if (shouldLog)
+                {
+                    string targetSource = marker.UseTrackBindingTarget ? "track binding or override" : "override";
+                    LogNotification(marker, $"Skipped because the {targetSource} did not resolve to a GameObject on Director '{Director.name}'.");
+                }
+                return;
+            }
+
+            bool wasActive = target.activeSelf;
             ApplyCommand(target, marker);
+
+            if (shouldLog && target != null)
+            {
+                LogNotification(marker, $"Director '{Director.name}' targeted '{target.name}' " +
+                    $"(activeSelf {wasActive} -> {target.activeSelf}, activeInHierarchy={target.activeInHierarchy}).");
+            }
+        }
+
+        private void LogNotification(FPActivationMarker marker, string message)
+        {
+            Debug.Log($"[FP Activation] {marker.Command} at {marker.time:F3}s on '{marker.parent?.name}'. {message}", this);
         }
 
         protected GameObject ResolveTarget(PlayableDirector director, FPActivationMarker marker)
