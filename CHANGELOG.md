@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Unreleased Fixed
 
+- Delivered activation markers during runtime playback when the bound receiver's GameObject is inactive.
 - Restored GameObject activation state after leaving the inspected Timeline or entering Play Mode.
 
 ## [0.5.0] - 2026-07-07

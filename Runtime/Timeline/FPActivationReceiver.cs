@@ -113,6 +113,18 @@ namespace FuzzPhyte.Utility.Animation.Timeline
             if (notification is not FPActivationMarker marker)
                 return;
 
+            // FP Activation Track routes runtime markers through its graph receiver.
+            if (Application.isPlaying && marker.parent is FPActivationTrack &&
+                origin.IsValid() && origin.GetGraph().GetResolver() is PlayableDirector)
+            {
+                return;
+            }
+
+            ReceiveMarker(marker);
+        }
+
+        internal void ReceiveMarker(FPActivationMarker marker)
+        {
             bool shouldLog = logNotifications && Application.isPlaying;
 
             if (Director == null)

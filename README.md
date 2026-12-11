@@ -226,6 +226,10 @@ use `SplineContainerIndex` on the marker.
 - Bind the target through the track binding or use `OverrideTarget`.
 - Add an `FPActivationReceiver` and assign its `Director`.
 
+During playback, an `FPActivationTrack` can deliver an `Activate` marker to an
+inactive bound receiver. The receiver can live on the object it activates. The
+Playable Director must stay active to advance the Timeline.
+
 The editor scrub driver rebuilds target activation at the current playhead time.
 Targets changed by the activation preview return to their pre-preview active state
 when the Timeline switches away from the inspected director, closes, or enters Play Mode.
