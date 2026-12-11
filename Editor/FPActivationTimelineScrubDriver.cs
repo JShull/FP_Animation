@@ -9,6 +9,7 @@
 
 namespace FuzzPhyte.Utility.Animation.Editor
 {
+    using FuzzPhyte.Utility.Animation.Timeline;
     using UnityEditor;
     using UnityEditor.Timeline;
     using UnityEngine;
@@ -27,16 +28,34 @@ namespace FuzzPhyte.Utility.Animation.Editor
         {
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+            AssemblyReloadEvents.beforeAssemblyReload += FPActivationReceiver.RestorePreviewActiveStates;
+        }
+
+        private static void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.ExitingEditMode)
+                FPActivationReceiver.RestorePreviewActiveStates();
         }
 
         private static void Tick()
         {
-            // Only works if the Timeline window is open
-            var window = TimelineEditor.GetWindow();
-            if (window == null) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                return;
 
-            var director = TimelineEditor.inspectedDirector;
-            if (director == null) return;
+            var window = TimelineEditor.GetWindow();
+            var director = window != null ? TimelineEditor.inspectedDirector : null;
+            if (!ReferenceEquals(director, _lastDirector))
+            {
+                if (!ReferenceEquals(_lastDirector, null))
+                    FPActivationReceiver.RestorePreviewActiveStates();
+
+                _lastDirector = director;
+                _lastTime = double.NaN;
+            }
+
+            if (director == null)
+                return;
 
             // Query current playhead time from the Timeline window playback controls
             double time;
@@ -50,13 +69,11 @@ namespace FuzzPhyte.Utility.Animation.Editor
                 return;
             }
 
-            bool directorChanged = director != _lastDirector;
             bool timeChanged = double.IsNaN(_lastTime) || System.Math.Abs(time - _lastTime) > kEpsilon;
 
-            if (!directorChanged && !timeChanged)
+            if (!timeChanged)
                 return;
 
-            _lastDirector = director;
             _lastTime = time;
 
             RebuildAllReceiversForDirector(director, time);

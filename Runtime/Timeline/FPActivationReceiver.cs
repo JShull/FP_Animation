@@ -1,3 +1,7 @@
+#if UNITY_EDITOR
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.fuzzphyte.utility.animation.editor")]
+#endif
+
 namespace FuzzPhyte.Utility.Animation.Timeline
 {
     using UnityEngine;
@@ -11,10 +15,33 @@ namespace FuzzPhyte.Utility.Animation.Timeline
 
         public bool DefaultActiveWhenNoMarker = false;
 
+#if UNITY_EDITOR
+        private static readonly Dictionary<GameObject, bool> PreviewActiveStates = new();
+        private static bool restoringPreview;
+
+        internal static void RestorePreviewActiveStates()
+        {
+            restoringPreview = true;
+            try
+            {
+                foreach (var entry in PreviewActiveStates)
+                {
+                    if (entry.Key != null && entry.Key.activeSelf != entry.Value)
+                        entry.Key.SetActive(entry.Value);
+                }
+            }
+            finally
+            {
+                PreviewActiveStates.Clear();
+                restoringPreview = false;
+            }
+        }
+#endif
+
         #region Public Methods for Editor Scrubbing
         /// <summary>
-        /// Deterministically rebuild activation state up to a time (Editor scrubbing).
-        /// Resets touched targets to their initial active state, then applies markers <= time.
+        /// Rebuilds activation for editor scrubbing using the last applicable marker
+        /// for each target or the receiver's default before its first marker.
         /// </summary>
         public void RebuildToTime(double timeSeconds)
         {
@@ -61,12 +88,12 @@ namespace FuzzPhyte.Utility.Animation.Timeline
                 {
                     // Last marker wins: Activate => true, Deactivate => false
                     bool next = marker.Command == FPActivationCommand.Activate;
-                    target.SetActive(next);
+                    SetTargetActive(target, next);
                 }
                 else
                 {
                     // No markers before this time => default state
-                    target.SetActive(DefaultActiveWhenNoMarker);
+                    SetTargetActive(target, DefaultActiveWhenNoMarker);
                 }
             }
         }
@@ -173,7 +200,33 @@ namespace FuzzPhyte.Utility.Animation.Timeline
                     break;
             }
 
-            target.SetActive(next);
+            SetTargetActive(target, next);
+        }
+
+        private static void SetTargetActive(GameObject target, bool active)
+        {
+            if (target.activeSelf == active)
+                return;
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                if (restoringPreview || UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+                    return;
+
+                if (PreviewActiveStates.TryGetValue(target, out var originalActive))
+                {
+                    if (active == originalActive)
+                        PreviewActiveStates.Remove(target);
+                }
+                else
+                {
+                    PreviewActiveStates.Add(target, target.activeSelf);
+                }
+            }
+#endif
+
+            target.SetActive(active);
         }
     }
 }

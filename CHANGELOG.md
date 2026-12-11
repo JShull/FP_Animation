@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added foot targets, knee hints, per-foot weights, rig offset controls, and foot gizmos.
 - Documented bicycle pedal target and leg rig setup.
 
+### Unreleased Fixed
+
+- Restored GameObject activation state after leaving the inspected Timeline or entering Play Mode.
+
 ## [0.5.0] - 2026-07-07
 
 ### 0.5.0 Added

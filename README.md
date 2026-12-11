@@ -226,9 +226,9 @@ use `SplineContainerIndex` on the marker.
 - Bind the target through the track binding or use `OverrideTarget`.
 - Add an `FPActivationReceiver` and assign its `Director`.
 
-Unlike a simple play-only notification, the editor scrub driver can rebuild target
-activation deterministically while Timeline is evaluated or scrubbed. This is useful
-when authoring marker-heavy Timeline sequences.
+The editor scrub driver rebuilds target activation at the current playhead time.
+Targets changed by the activation preview return to their pre-preview active state
+when the Timeline switches away from the inspected director, closes, or enters Play Mode.
 
 ### Timeline Event Markers
 

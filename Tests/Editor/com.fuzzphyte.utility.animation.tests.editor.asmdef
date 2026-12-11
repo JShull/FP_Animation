@@ -3,7 +3,8 @@
     "rootNamespace": "FuzzPhyte.Utility.Animation.Tests.Editor",
     "references": [
         "com.fuzzphyte.utility.animation",
-        "Unity.Timeline"
+        "Unity.Timeline",
+        "Unity.Timeline.Editor"
     ],
     "includePlatforms": [
         "Editor"
